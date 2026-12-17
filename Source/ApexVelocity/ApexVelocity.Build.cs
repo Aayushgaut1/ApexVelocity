@@ -1,0 +1,31 @@
+using UnrealBuildTool;
+
+public class ApexVelocity : ModuleRules
+{
+	public ApexVelocity(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		PublicDependencyModuleNames.AddRange(new string[]
+		{
+			"Core",
+			"CoreUObject",
+			"Engine",
+			"InputCore",
+			"EnhancedInput",
+			"ChaosVehicles",
+			"PhysicsCore",
+			"Niagara",
+			"NetCore",
+			"UMG"
+		});
+
+		PrivateDependencyModuleNames.AddRange(new string[]
+		{
+			"Slate",
+			"SlateCore",
+			"OnlineSubsystem",
+			"OnlineSubsystemUtils"
+		});
+	}
+}
