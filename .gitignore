@@ -4,22 +4,31 @@ DerivedDataCache/
 Intermediate/
 Saved/
 Build/
+LocalBuilds/
+Releases/
+Script/
 
-# IDE and compiler files
+# Unreal Engine Visual Studio / IDE generated files
 .vs/
 .vscode/
 .idea/
+.ignore
 *.sln
 *.suo
 *.opensdf
 *.sdf
 *.VC.db
 *.VC.opendb
+*.VC.VC.opendb
 *.csproj
-*.vcxproj*
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
 *.code-workspace
+*.xcworkspace
+*.xcodeproj
 
-# Build artifacts
+# Compiled binaries, symbols, and build artifacts
 *.pdb
 *.obj
 *.dll
@@ -28,9 +37,27 @@ Build/
 *.lib
 *.target
 *.modules
-*.log
+*.so
+*.dylib
+*.app
 
-# OS files
+# Logs, crash dumps, and temporary files
+*.log
+*.dmp
+*.tmp
+*.temp
+*.bak
+*~
+CrashReportClient*
+
+# Windows OS / Explorer cache
 Thumbs.db
+ehthumbs.db
 Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS OS cache
 .DS_Store
+.AppleDouble
+.LSOverride

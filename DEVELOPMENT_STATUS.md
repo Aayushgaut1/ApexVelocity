@@ -1,7 +1,9 @@
 # Apex Velocity — Development Status
 
 **Last Updated:** 2026-12-17  
-**Current Phase:** Phase 1 (Completed) / Phase 2 (Scaffold Created — Blocked on Engine & SDK Installation)
+**Current Branch:** `feature/project-foundation`  
+**GitHub Remote (`origin`):** `https://github.com/Aayushgaut1/ApexVelocity.git`  
+**Current Phase:** Phase 1 (Completed) / Git & LFS Setup (Completed) / Phase 2 (Awaiting User Approval & UE5/SDK Installation)
 
 ---
 

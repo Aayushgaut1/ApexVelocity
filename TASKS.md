@@ -1,0 +1,67 @@
+# Apex Velocity — Master Task Tracker
+
+## Phase 1 — Environment Inspection
+- [x] Inspect Windows version, CPU, RAM, GPU/VRAM, disk space, Git, Visual Studio C++ tools, Windows SDK, and Unreal Engine installations
+- [x] Report compatibility and recommended graphics/scalability settings
+- [ ] User installs missing dependencies:
+  - [ ] Complete Visual Studio 2022 (`Game development with C++`, `Windows 11 SDK`, `.NET 8 SDK`)
+  - [ ] Install Unreal Engine 5 (recommended onto `E:\`, 219.64 GB free)
+
+## Repository & Version Control Setup
+- [x] Verify Git initialization and clean working tree
+- [x] Link GitHub remote `origin` (`https://github.com/Aayushgaut1/ApexVelocity.git`)
+- [x] Create `feature/project-foundation` development branch
+- [x] Configure Unreal Engine `.gitignore`
+- [x] Initialize Git LFS (`git lfs install --local`) and configure `.gitattributes`
+- [x] Create `DEVELOPMENT_STATUS.md`, `ARCHITECTURE.md`, and `TASKS.md`
+- [ ] Push `master` and `feature/project-foundation` to GitHub remote (awaiting user confirmation/credentials)
+
+## Phase 2 — Project Creation (Awaiting User Approval & UE5 Install)
+- [x] Initial project descriptor (`ApexVelocity.uproject`), configs (`Config/*.ini`), module build rules, and core C++ classes (`AApexGameModeBase`, `AApexGameStateBase`, `AApexPlayerController`, `AApexPlayerState`)
+- [ ] Associate `ApexVelocity.uproject` with installed UE 5.x version
+- [ ] Generate Visual Studio project files and compile `ApexVelocityEditor Win64 Development`
+- [ ] Verify Unreal Editor launches cleanly with `ApexGameModeBase`, Chaos Vehicles, Enhanced Input, and Niagara enabled
+
+## Phase 3 — Vehicle Foundation
+- [ ] Formula racing vehicle Pawn (`AApexFormulaVehicle`)
+- [ ] Custom Chaos vehicle movement component & physics tuning
+- [ ] Front/rear Formula wheel configurations and tire slip curves
+- [ ] Steering, throttle, braking, sequential transmission, and pushrod-style suspension tuning
+- [ ] Multi-camera system (cockpit/halo, T-cam, chase, hood) & Enhanced Input mappings
+
+## Phase 4 — Test Circuit
+- [ ] Drivable spline/landscape test circuit
+- [ ] Starting grid slots & pit lane entry/exit
+- [ ] Track boundaries, curbs, and barriers
+- [ ] Ordered sector checkpoints & finish line triggers
+- [ ] Lap counter and millisecond timing system
+
+## Phase 5 — Racing System
+- [ ] Lights-out race countdown sequence
+- [ ] Live race positions & interval timing
+- [ ] Telemetry & race HUD (UMG)
+- [ ] Track limits detection & time/grid penalties
+- [ ] Configurable lap counts & post-race results screen
+
+## Phase 6 — AI Opponents
+- [ ] Spline-based optimal racing line & braking zone solver
+- [ ] AI steering, throttle, and trail-braking controller
+- [ ] Overtaking, defending, and spatial awareness avoidance
+- [ ] Configurable AI difficulty levels
+
+## Phase 7 — Graphics & Visual Polish
+- [ ] High-detail Formula car chassis/wheel/cockpit assets & PBR materials
+- [ ] Nanite trackside environment assets & Software Lumen lighting pass
+- [ ] Niagara tire smoke, skid marks, floor sparks, and weather/rain spray
+- [ ] GPU/CPU profiling pass for RTX 4060 Laptop (8 GB VRAM)
+
+## Phase 8 — Online Multiplayer
+- [ ] Online Subsystem sessions & multiplayer lobby UI
+- [ ] Server-authoritative race state & vehicle replication smoothing
+- [ ] Dedicated server build target & disconnect/rejoin handling
+
+## Phase 9 — Expansion
+- [ ] Six international-inspired motorsport circuits
+- [ ] Multiple Formula car specs/liveries
+- [ ] Championship & Career progression modes
+- [ ] Pit stops, compound tire wear/temperature, and dynamic weather
