@@ -3,9 +3,10 @@
 ## Phase 1 — Environment Inspection
 - [x] Inspect Windows version, CPU, RAM, GPU/VRAM, disk space, Git, Visual Studio C++ tools, Windows SDK, and Unreal Engine installations
 - [x] Report compatibility and recommended graphics/scalability settings
-- [ ] User installs missing dependencies:
-  - [ ] Complete Visual Studio 2022 (`Game development with C++`, `Windows 11 SDK`, `.NET 8 SDK`)
-  - [ ] Install Unreal Engine 5 (recommended onto `E:\`, 219.64 GB free)
+- [ ] User / automated toolchain setup:
+  - [x] Install Visual Studio 2022 Community (`17.14.47`, `Game development with C++`, MSVC `14.44.35207`) on `E:\VisualStudio\2022\Community`
+  - [x] Install Windows 11 SDK (`10.0.26100.0`) and .NET 8 SDK (`8.0.428`)
+  - [ ] Install Unreal Engine 5 (via Epic Games Launcher onto `E:\`, 214.85 GB free)
 
 ## Repository & Version Control Setup
 - [x] Verify Git initialization and clean working tree
@@ -14,7 +15,7 @@
 - [x] Configure Unreal Engine `.gitignore`
 - [x] Initialize Git LFS (`git lfs install --local`) and configure `.gitattributes`
 - [x] Create `DEVELOPMENT_STATUS.md`, `ARCHITECTURE.md`, and `TASKS.md`
-- [ ] Push `master` and `feature/project-foundation` to GitHub remote (awaiting user confirmation/credentials)
+- [x] Push `master` and `feature/project-foundation` to GitHub remote (`https://github.com/Aayushgaut1/ApexVelocity.git`)
 
 ## Phase 2 — Project Creation (Awaiting User Approval & UE5 Install)
 - [x] Initial project descriptor (`ApexVelocity.uproject`), configs (`Config/*.ini`), module build rules, and core C++ classes (`AApexGameModeBase`, `AApexGameStateBase`, `AApexPlayerController`, `AApexPlayerState`)
