@@ -3,7 +3,7 @@
 **Last Updated:** 2026-12-19  
 **Current Branch:** `feature/project-foundation`  
 **GitHub Remote (`origin`):** `https://github.com/Aayushgaut1/ApexVelocity.git`  
-**Current Phase:** Phase 1 (Completed) / Git & LFS Setup (Completed) / Toolchain Installed (VS 2022 + Win11 SDK + .NET 8) / Phase 2 (Awaiting UE5 Install via Epic Games Launcher)
+**Current Phase:** Phase 2 (Completed & Verified on UE 5.9.0) — Ready for Phase 3 (Vehicle Foundation)
 
 ---
 
@@ -16,11 +16,11 @@
 | **RAM** | 15.29 GB (~16 GB Physical) | Marginal / Caution | Meets UE5 minimum; 32 GB is recommended for large C++ builds + Lumen/Nanite editing. Recommend 32 GB Windows pagefile on SSD during builds. |
 | **Primary GPU** | NVIDIA GeForce RTX 4060 Laptop GPU (8188 MiB / ~8 GB VRAM, Driver `610.91` / `32.0.16.1091`) | Compatible | Strong 1080p/1440p UE5 GPU; 8 GB VRAM requires tuned texture pool & software Lumen. |
 | **Integrated GPU** | AMD Radeon 780M (512 MB reported AdapterRAM) | Note | Ensure Unreal Editor & packaged builds run on the NVIDIA RTX 4060 dGPU. |
-| **Disk Space (`C:\`)** | 10.34 GB Free | **Insufficient for UE5** | **Do NOT install UE5 onto `C:\`.** |
+| **Disk Space (`C:\`)** | 13.43 GB Free | **Keep Clear of DDC** | `UE-LocalDataCachePath` redirected to `E:\UnrealEngine\DDC`. |
 | **Disk Space (`D:\`)** | 68.63 GB Free | Tight | Tight for full UE5 + DDC. |
-| **Disk Space (`E:\`)** | 214.85 GB Free | **Recommended** | Install Unreal Engine 5 (and optionally UE5 Local DDC / project builds) on `E:\`. |
+| **Disk Space (`E:\`)** | 182.79 GB Free | **Recommended** | Hosts `UE_5.9`, `VisualStudio`, and `DDC`. |
 | **Git** | `git version 2.51.0.windows.1` + `git-lfs/3.7.0` | Installed | Configured with `.gitignore` and `.gitattributes`. |
-| **Unreal Engine 5** | **Not Installed** (Epic Games Launcher `0.137.0` at `C:\Users\aayus\AppData\Local\Epic Games\Launcher`) | **Missing (Blocker)** | Requires Epic Games account sign-in in Launcher; install UE 5.5 or 5.6 onto `E:\`. |
+| **Unreal Engine 5** | Unreal Engine `5.9.0` (`++UE5+Release-5.9`, CL `61469031`) at `E:\UnrealEngine\UE_5.9` | **Installed & Verified** | Includes bundled `.NET 10.0` SDK for UBT; `EngineAssociation: "5.9"`. |
 | **Visual Studio / C++ Tools** | Visual Studio Community 2022 (`17.14.47`, MSVC `14.44.35207`) at `E:\VisualStudio\2022\Community` | **Installed & Verified** | `isComplete: true`, `isLaunchable: true`, `Game development with C++` workload installed. |
 | **Windows 10/11 SDK** | Windows 11 SDK `10.0.26100.0` (`C:\Program Files (x86)\Windows Kits\10`) | **Installed & Verified** | `Include` and `Lib` directories present. |
 | **.NET SDK** | `.NET 8 SDK 8.0.428` (`C:\Program Files\dotnet\sdk`) | **Installed & Verified** | Ready for UnrealBuildTool & VS integration. |
@@ -40,8 +40,8 @@ Configured in `Config/DefaultEngine.ini` and `Config/DefaultScalability.ini`:
 ## 2. Phase Checklist
 
 - [x] **Phase 1 — Environment Inspection:** System specs, compilers, SDKs, UE5, disk space, and Git inspected and documented.
-- [ ] **Phase 2 — Project Creation:** Native UE5 C++ project scaffold, `.uproject`, module files, `Config/*.ini`, core C++ classes, Git repo, and docs created. VS 2022 + Windows 11 SDK + .NET 8 SDK installed; **awaiting Unreal Engine 5 installation via Epic Games Launcher onto `E:\` to generate solution and verify C++ compilation.**
-- [ ] **Phase 3 — Vehicle Foundation:** Blocked until Phase 2 compiles & verifies in Unreal Editor.
+- [x] **Phase 2 — Project Creation:** Native UE5.9 C++ project (`ApexVelocity.uproject` bound to `5.9`), VS solution generated, `ApexVelocityEditor Win64 Development` compiled cleanly, and `-game` startup/shutdown (`ApexGameModeBase::StartPlay`) verified with exit code `0`.
+- [ ] **Phase 3 — Vehicle Foundation:** Next active milestone.
 - [ ] **Phase 4 — Test Circuit**
 - [ ] **Phase 5 — Racing System**
 - [ ] **Phase 6 — AI Opponents**
@@ -58,3 +58,4 @@ Configured in `Config/DefaultEngine.ini` and `Config/DefaultScalability.ini`:
 | 2026-12-17 | Phase 1 Inspection | N/A | Inspected Windows 11, RTX 4060, Ryzen 7 7840HS, 15.29 GB RAM, disks, Git, VS BuildTools, Windows SDK, UE5. |
 | 2026-12-17 | Phase 2 Project Foundation | **Not Built (Blocked)** | Missing Unreal Engine 5, Windows 10/11 SDK (`Include`/`Lib`), and complete VS 2022 C++ Game Development workload. |
 | 2026-12-19 | C++ Toolchain Setup | **Not Built (UE5 Pending)** | Installed & verified VS 2022 Community (`17.14.47` on `E:\`), MSVC `14.44.35207`, Windows 11 SDK `10.0.26100.0`, and .NET 8 SDK `8.0.428`. |
+| 2026-12-19 | Phase 2 Build & Smoke Test | **Succeeded (`ExitCode: 0`)** | Bound to UE `5.9.0`; added `ModuleDirectory` to `PublicIncludePaths`; built `ApexVelocityEditor Win64 Development` (10/10 actions, `UnrealEditor-ApexVelocity.dll`); verified `ApexVelocity` module, `ChaosVehicles`, `EnhancedInput`, `Niagara`, and `ApexGameModeBase::StartPlay` via `UnrealEditor-Cmd.exe -game`. |

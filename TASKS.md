@@ -3,10 +3,10 @@
 ## Phase 1 — Environment Inspection
 - [x] Inspect Windows version, CPU, RAM, GPU/VRAM, disk space, Git, Visual Studio C++ tools, Windows SDK, and Unreal Engine installations
 - [x] Report compatibility and recommended graphics/scalability settings
-- [ ] User / automated toolchain setup:
+- [x] User / automated toolchain setup:
   - [x] Install Visual Studio 2022 Community (`17.14.47`, `Game development with C++`, MSVC `14.44.35207`) on `E:\VisualStudio\2022\Community`
   - [x] Install Windows 11 SDK (`10.0.26100.0`) and .NET 8 SDK (`8.0.428`)
-  - [ ] Install Unreal Engine 5 (via Epic Games Launcher onto `E:\`, 214.85 GB free)
+  - [x] Install Unreal Engine `5.9.0` (`E:\UnrealEngine\UE_5.9`) and configure `UE-LocalDataCachePath` (`E:\UnrealEngine\DDC`)
 
 ## Repository & Version Control Setup
 - [x] Verify Git initialization and clean working tree
@@ -17,11 +17,11 @@
 - [x] Create `DEVELOPMENT_STATUS.md`, `ARCHITECTURE.md`, and `TASKS.md`
 - [x] Push `master` and `feature/project-foundation` to GitHub remote (`https://github.com/Aayushgaut1/ApexVelocity.git`)
 
-## Phase 2 — Project Creation (Awaiting User Approval & UE5 Install)
+## Phase 2 — Project Creation (Completed)
 - [x] Initial project descriptor (`ApexVelocity.uproject`), configs (`Config/*.ini`), module build rules, and core C++ classes (`AApexGameModeBase`, `AApexGameStateBase`, `AApexPlayerController`, `AApexPlayerState`)
-- [ ] Associate `ApexVelocity.uproject` with installed UE 5.x version
-- [ ] Generate Visual Studio project files and compile `ApexVelocityEditor Win64 Development`
-- [ ] Verify Unreal Editor launches cleanly with `ApexGameModeBase`, Chaos Vehicles, Enhanced Input, and Niagara enabled
+- [x] Associate `ApexVelocity.uproject` with installed UE `5.9`
+- [x] Generate Visual Studio project files and compile `ApexVelocityEditor Win64 Development` (`UnrealEditor-ApexVelocity.dll`)
+- [x] Verify `UnrealEditor-Cmd.exe` loads `ApexVelocity`, `ChaosVehicles`, `EnhancedInput`, `Niagara`, and `ApexGameModeBase::StartPlay` cleanly (`ExitCode: 0`)
 
 ## Phase 3 — Vehicle Foundation
 - [ ] Formula racing vehicle Pawn (`AApexFormulaVehicle`)

@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "",
+	"EngineAssociation": "5.9",
 	"Category": "",
 	"Description": "Apex Velocity - Ultra-realistic Formula-style racing simulator built with Unreal Engine 5.",
 	"Modules": [

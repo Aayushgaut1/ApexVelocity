@@ -14,6 +14,7 @@ Script/
 .idea/
 .ignore
 *.sln
+*.slnx
 *.suo
 *.opensdf
 *.sdf
