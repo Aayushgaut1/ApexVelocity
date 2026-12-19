@@ -1,0 +1,327 @@
+#include "Track/ApexTrackSpline.h"
+#include "Components/SplineComponent.h"
+#include "KismetProceduralMeshLibrary.h"
+#include "ProceduralMeshComponent.h"
+
+namespace
+{
+	struct FTrackSampleFrame
+	{
+		FVector Location;
+		FVector Forward;
+		FVector Right;
+		FVector Up;
+		float DistanceCm;
+	};
+
+	struct FRibbonSectionBuffer
+	{
+		TArray<FVector> Vertices;
+		TArray<int32> Triangles;
+		TArray<FVector> Normals;
+		TArray<FVector2D> UVs;
+		TArray<FColor> Colors;
+		TArray<FProcMeshTangent> Tangents;
+
+		void AddQuadStrip(
+			const FVector& PrevA, const FVector& PrevB,
+			const FVector& CurA, const FVector& CurB,
+			const FVector& Normal, const FVector& TangentDir,
+			float PrevV, float CurV, const FColor& ColorA, const FColor& ColorB)
+		{
+			const int32 BaseIdx = Vertices.Num();
+			Vertices.Add(PrevA);
+			Vertices.Add(CurA);
+			Vertices.Add(CurB);
+			Vertices.Add(PrevB);
+
+			for (int32 i = 0; i < 4; ++i)
+			{
+				Normals.Add(Normal);
+				Tangents.Add(FProcMeshTangent(TangentDir, false));
+			}
+
+			UVs.Add(FVector2D(0.0f, PrevV));
+			UVs.Add(FVector2D(0.0f, CurV));
+			UVs.Add(FVector2D(1.0f, CurV));
+			UVs.Add(FVector2D(1.0f, PrevV));
+
+			Colors.Add(ColorA);
+			Colors.Add(ColorA);
+			Colors.Add(ColorB);
+			Colors.Add(ColorB);
+
+			UKismetProceduralMeshLibrary::ConvertQuadToTriangles(Triangles, BaseIdx + 0, BaseIdx + 1, BaseIdx + 2, BaseIdx + 3);
+		}
+	};
+
+	float WrapSplineDistance(float Distance, float TotalLength)
+	{
+		if (TotalLength <= KINDA_SMALL_NUMBER)
+		{
+			return 0.0f;
+		}
+		float Wrapped = FMath::Fmod(Distance, TotalLength);
+		if (Wrapped < 0.0f)
+		{
+			Wrapped += TotalLength;
+		}
+		return Wrapped;
+	}
+}
+
+AApexTrackSpline::AApexTrackSpline()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	TrackSpline = CreateDefaultSubobject<USplineComponent>(TEXT("TrackSpline"));
+	RootComponent = TrackSpline;
+	TrackSpline->SetClosedLoop(true);
+
+	TrackMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TrackMesh"));
+	TrackMesh->SetupAttachment(TrackSpline);
+	TrackMesh->bUseComplexAsSimpleCollision = true;
+	TrackMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	TrackMesh->SetMobility(EComponentMobility::Static);
+
+	InitializeDefaultCircuitSpline();
+}
+
+void AApexTrackSpline::InitializeDefaultCircuitSpline()
+{
+	if (!TrackSpline)
+	{
+		return;
+	}
+
+	// ~1.65 km closed-loop Formula test circuit (coordinates in cm; 100 cm = 1 m)
+	// Start/Finish at (0,0,0) heading +X along a 450m main straight into Turn 1 hairpin.
+	const TArray<FVector> ControlPoints =
+	{
+		FVector(0.0f,      0.0f,     0.0f),     // Start/Finish
+		FVector(24000.0f,  0.0f,     0.0f),     // Main straight mid
+		FVector(44000.0f,  0.0f,     0.0f),     // Turn 1 braking zone
+		FVector(52000.0f,  5500.0f,  150.0f),   // Turn 1 hairpin apex (right)
+		FVector(46000.0f,  14000.0f, 300.0f),   // Turn 1 exit climb
+		FVector(31000.0f,  15500.0f, 350.0f),   // Turn 2 left
+		FVector(22000.0f,  24000.0f, 250.0f),   // Turn 3 right esses
+		FVector(12000.0f,  18500.0f, 150.0f),   // Turn 4 left
+		FVector(-2000.0f,  24000.0f, 100.0f),   // Fast back sweeper entry
+		FVector(-18000.0f, 20000.0f, 50.0f),    // Turn 5-6 sweeper apex
+		FVector(-24000.0f, 9000.0f,  0.0f),     // Chicane entry
+		FVector(-16500.0f, 2500.0f,  0.0f),     // Final corner entry
+		FVector(-11000.0f, 0.0f,     0.0f)      // Main straight exit
+	};
+
+	TrackSpline->ClearSplinePoints(false);
+	for (int32 Index = 0; Index < ControlPoints.Num(); ++Index)
+	{
+		TrackSpline->AddSplinePoint(ControlPoints[Index], ESplineCoordinateSpace::Local, false);
+	}
+	TrackSpline->SetClosedLoop(true, false);
+	TrackSpline->UpdateSpline();
+}
+
+void AApexTrackSpline::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	BuildTrackGeometry();
+}
+
+void AApexTrackSpline::BeginPlay()
+{
+	Super::BeginPlay();
+	if (TrackMesh && TrackMesh->GetNumSections() == 0)
+	{
+		BuildTrackGeometry();
+	}
+}
+
+void AApexTrackSpline::BuildTrackGeometry()
+{
+	if (!TrackSpline || !TrackMesh)
+	{
+		return;
+	}
+
+	TrackSpline->UpdateSpline();
+	const float TotalLength = TrackSpline->GetSplineLength();
+	if (TotalLength <= SampleStepCm)
+	{
+		return;
+	}
+
+	const int32 NumSegments = FMath::Max(16, FMath::CeilToInt(TotalLength / SampleStepCm));
+	const float StepLen = TotalLength / static_cast<float>(NumSegments);
+
+	TArray<FTrackSampleFrame> Frames;
+	Frames.Reserve(NumSegments + 1);
+	for (int32 i = 0; i <= NumSegments; ++i)
+	{
+		const float Dist = (i == NumSegments) ? 0.0f : i * StepLen;
+		FTrackSampleFrame Frame;
+		Frame.Location = TrackSpline->GetLocationAtDistanceAlongSpline(Dist, ESplineCoordinateSpace::Local);
+		Frame.Forward = TrackSpline->GetDirectionAtDistanceAlongSpline(Dist, ESplineCoordinateSpace::Local).GetSafeNormal();
+		Frame.Up = TrackSpline->GetUpVectorAtDistanceAlongSpline(Dist, ESplineCoordinateSpace::Local).GetSafeNormal();
+		Frame.Right = FVector::CrossProduct(Frame.Up, Frame.Forward).GetSafeNormal();
+		Frame.DistanceCm = i * StepLen;
+		Frames.Add(Frame);
+	}
+
+	FRibbonSectionBuffer AsphaltBuf;
+	FRibbonSectionBuffer CurbBuf;
+	FRibbonSectionBuffer RunoffBuf;
+	FRibbonSectionBuffer BarrierBuf;
+
+	const float HalfRoad = TrackWidthCm * 0.5f;
+	const float CurbOuter = HalfRoad + CurbWidthCm;
+	const float BarrierDist = CurbOuter + RunoffWidthCm;
+	const float CurbHeightCm = 3.0f;
+
+	for (int32 i = 0; i < NumSegments; ++i)
+	{
+		const FTrackSampleFrame& P = Frames[i];
+		const FTrackSampleFrame& C = Frames[i + 1];
+		const FVector AvgNormal = ((P.Up + C.Up) * 0.5f).GetSafeNormal();
+		const FVector AvgForward = ((P.Forward + C.Forward) * 0.5f).GetSafeNormal();
+		const float PrevV = P.DistanceCm / 500.0f;
+		const float CurV = C.DistanceCm / 500.0f;
+
+		// Section 0: Asphalt main racing surface
+		AsphaltBuf.AddQuadStrip(
+			P.Location - P.Right * HalfRoad, P.Location + P.Right * HalfRoad,
+			C.Location - C.Right * HalfRoad, C.Location + C.Right * HalfRoad,
+			AvgNormal, AvgForward, PrevV, CurV,
+			FColor(38, 38, 40), FColor(38, 38, 40));
+
+		// Section 1: Alternating red/white rumble curbs (left and right)
+		const bool bRedSegment = (i % 2) == 0;
+		const FColor CurbColor = bRedSegment ? FColor(195, 28, 28) : FColor(235, 235, 235);
+
+		if (CurbWidthCm > 0.0f)
+		{
+			CurbBuf.AddQuadStrip(
+				P.Location - P.Right * CurbOuter + P.Up * CurbHeightCm, P.Location - P.Right * HalfRoad,
+				C.Location - C.Right * CurbOuter + C.Up * CurbHeightCm, C.Location - C.Right * HalfRoad,
+				AvgNormal, AvgForward, PrevV, CurV, CurbColor, CurbColor);
+
+			CurbBuf.AddQuadStrip(
+				P.Location + P.Right * HalfRoad, P.Location + P.Right * CurbOuter + P.Up * CurbHeightCm,
+				C.Location + C.Right * HalfRoad, C.Location + C.Right * CurbOuter + C.Up * CurbHeightCm,
+				AvgNormal, AvgForward, PrevV, CurV, CurbColor, CurbColor);
+		}
+
+		// Section 2: Runoff aprons (left and right)
+		if (RunoffWidthCm > 0.0f)
+		{
+			const FColor RunoffColor(72, 76, 80);
+			RunoffBuf.AddQuadStrip(
+				P.Location - P.Right * BarrierDist, P.Location - P.Right * CurbOuter,
+				C.Location - C.Right * BarrierDist, C.Location - C.Right * CurbOuter,
+				AvgNormal, AvgForward, PrevV, CurV, RunoffColor, RunoffColor);
+
+			RunoffBuf.AddQuadStrip(
+				P.Location + P.Right * CurbOuter, P.Location + P.Right * BarrierDist,
+				C.Location + C.Right * CurbOuter, C.Location + C.Right * BarrierDist,
+				AvgNormal, AvgForward, PrevV, CurV, RunoffColor, RunoffColor);
+		}
+
+		// Section 3: Left and right perimeter safety barriers (inward-facing collision walls)
+		const FVector AvgLeftWallNormal = ((P.Right + C.Right) * 0.5f).GetSafeNormal();
+		const FColor BarrierColor(190, 195, 200);
+
+		// Left barrier faces +Right (inward toward track)
+		BarrierBuf.AddQuadStrip(
+			P.Location - P.Right * BarrierDist + P.Up * BarrierHeightCm, P.Location - P.Right * BarrierDist,
+			C.Location - C.Right * BarrierDist + C.Up * BarrierHeightCm, C.Location - C.Right * BarrierDist,
+			AvgLeftWallNormal, AvgForward, PrevV, CurV, BarrierColor, BarrierColor);
+
+		// Right barrier faces -Right (inward toward track)
+		BarrierBuf.AddQuadStrip(
+			P.Location + P.Right * BarrierDist, P.Location + P.Right * BarrierDist + P.Up * BarrierHeightCm,
+			C.Location + C.Right * BarrierDist, C.Location + C.Right * BarrierDist + C.Up * BarrierHeightCm,
+			-AvgLeftWallNormal, AvgForward, PrevV, CurV, BarrierColor, BarrierColor);
+	}
+
+	TrackMesh->ClearAllMeshSections();
+
+	auto CommitSection = [this](int32 SectionIdx, const FRibbonSectionBuffer& Buf, UMaterialInterface* Material)
+	{
+		TrackMesh->CreateMeshSection(SectionIdx, Buf.Vertices, Buf.Triangles, Buf.Normals, Buf.UVs, Buf.Colors, Buf.Tangents, true);
+		if (Material)
+		{
+			TrackMesh->SetMaterial(SectionIdx, Material);
+		}
+	};
+
+	CommitSection(0, AsphaltBuf, AsphaltMaterial);
+	CommitSection(1, CurbBuf, CurbMaterial);
+	CommitSection(2, RunoffBuf, RunoffMaterial);
+	CommitSection(3, BarrierBuf, BarrierMaterial);
+}
+
+float AApexTrackSpline::GetTrackLengthCm() const
+{
+	return TrackSpline ? TrackSpline->GetSplineLength() : 0.0f;
+}
+
+FTransform AApexTrackSpline::GetStartingGridTransform(int32 GridSlotIndex) const
+{
+	if (!TrackSpline)
+	{
+		return GetActorTransform();
+	}
+
+	const float TotalLength = TrackSpline->GetSplineLength();
+	const int32 ClampedSlot = FMath::Max(0, GridSlotIndex);
+	const int32 Row = ClampedSlot / 2;
+	const bool bRightSide = (ClampedSlot % 2) == 1;
+	const float StaggerExtra = bRightSide ? (GridRowSpacingCm * 0.45f) : 0.0f;
+
+	const float Distance = WrapSplineDistance(
+		TotalLength - PoleDistanceBehindStartCm - (Row * GridRowSpacingCm) - StaggerExtra,
+		TotalLength);
+
+	const FVector CenterWorld = TrackSpline->GetLocationAtDistanceAlongSpline(Distance, ESplineCoordinateSpace::World);
+	const FVector ForwardWorld = TrackSpline->GetDirectionAtDistanceAlongSpline(Distance, ESplineCoordinateSpace::World).GetSafeNormal();
+	const FVector UpWorld = TrackSpline->GetUpVectorAtDistanceAlongSpline(Distance, ESplineCoordinateSpace::World).GetSafeNormal();
+	const FVector RightWorld = FVector::CrossProduct(UpWorld, ForwardWorld).GetSafeNormal();
+
+	const float Lateral = bRightSide ? GridColumnOffsetCm : -GridColumnOffsetCm;
+	const FVector SpawnLoc = CenterWorld + RightWorld * Lateral + UpWorld * 10.0f;
+	const FRotator SpawnRot = FRotationMatrix::MakeFromXZ(ForwardWorld, UpWorld).Rotator();
+
+	return FTransform(SpawnRot, SpawnLoc, FVector::OneVector);
+}
+
+float AApexTrackSpline::GetDistanceAlongTrack(const FVector& WorldLocation) const
+{
+	if (!TrackSpline)
+	{
+		return 0.0f;
+	}
+	const float InputKey = TrackSpline->FindInputKeyClosestToWorldLocation(WorldLocation);
+	return TrackSpline->GetDistanceAlongSplineAtSplineInputKey(InputKey);
+}
+
+float AApexTrackSpline::GetSignedLateralOffset(const FVector& WorldLocation) const
+{
+	if (!TrackSpline)
+	{
+		return 0.0f;
+	}
+
+	const float InputKey = TrackSpline->FindInputKeyClosestToWorldLocation(WorldLocation);
+	const FVector ClosestLoc = TrackSpline->GetLocationAtSplineInputKey(InputKey, ESplineCoordinateSpace::World);
+	const FVector Forward = TrackSpline->GetDirectionAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
+	const FVector Up = TrackSpline->GetUpVectorAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
+	const FVector Right = FVector::CrossProduct(Up, Forward).GetSafeNormal();
+
+	return FVector::DotProduct(WorldLocation - ClosestLoc, Right);
+}
+
+bool AApexTrackSpline::IsWithinTrackLimits(const FVector& WorldLocation, float ExtraToleranceCm) const
+{
+	const float MaxLegalHalfWidth = (TrackWidthCm * 0.5f) + CurbWidthCm + ExtraToleranceCm;
+	return FMath::Abs(GetSignedLateralOffset(WorldLocation)) <= MaxLegalHalfWidth;
+}

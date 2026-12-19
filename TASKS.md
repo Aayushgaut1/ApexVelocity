@@ -31,12 +31,13 @@
 - [x] Multi-camera system (`TCam`, `Cockpit`, speed-FOV `Chase`, `Nose`, `RearCamera`) & Enhanced Input mappings (`IMC_FormulaDriving` + 10 `IA_*` actions)
 - [x] Rigged 5-bone Formula SkeletalMesh (`SKM_ApexFormulaCar`) + PhysicsAsset (`PA_ApexFormulaCar`) & verified Chaos physics automation tests (`ApexVelocity.Vehicle.Foundation`, `ApexVelocity.Vehicle.PhysicsSimulation`)
 
-## Phase 4 — Test Circuit
-- [ ] Drivable spline/landscape test circuit
-- [ ] Starting grid slots & pit lane entry/exit
-- [ ] Track boundaries, curbs, and barriers
-- [ ] Ordered sector checkpoints & finish line triggers
-- [ ] Lap counter and millisecond timing system
+## Phase 4 — Test Circuit (Completed)
+- [x] Drivable spline/procedural test circuit (`AApexTrackSpline`, `1769.3 m` closed loop, `L_TestCircuit.umap`, `M_TrackVertexColor`)
+- [x] Staggered Formula starting grid slots (`GetStartingGridTransform` + `AApexGameModeBase::RestartPlayer`)
+- [x] Track boundaries, alternating red/white curbs, runoff aprons, and 1.6 m safety barriers with collision
+- [x] Ordered sector checkpoints & start/finish line gantry triggers (`AApexCheckpoint`, `AApexTrackManager`)
+- [x] Lap counter, sector splits, anti-shortcut validation, millisecond timing, and `AApexPlayerState` sync (`UApexLapTimingComponent`)
+- [ ] Pit lane entry/exit triggers & pit speed limiter (deferred to Phase 9 Pit Stops expansion)
 
 ## Phase 5 — Racing System
 - [ ] Lights-out race countdown sequence

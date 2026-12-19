@@ -75,7 +75,24 @@ Source/
 
 ---
 
-## 6. Physics, Rendering & Scalability Decisions
+## 6. Test Circuit & Lap Timing Architecture (Phase 4)
+
+- **`AApexTrackSpline`** (`Track/ApexTrackSpline.h/.cpp`):
+  - Closed-loop `USplineComponent` (`~1.77 km` test circuit) paired with `UProceduralMeshComponent` generating 4 complex-collision sections: main asphalt (`14 m` wide), alternating red/white rumble curbs (`1.2 m` wide, `+3 cm`), runoff aprons (`4.2 m`), and perimeter safety barriers (`1.6 m` tall).
+  - Provides `GetStartingGridTransform(GridSlotIndex)` (staggered 2x2 Formula grid), `GetDistanceAlongTrack`, `GetSignedLateralOffset`, and `IsWithinTrackLimits`.
+- **`AApexCheckpoint`** (`Track/ApexCheckpoint.h/.cpp`):
+  - `UBoxComponent` overlap volume (`CheckpointIndex`, `bIsFinishLine`, `TrackDistanceCm`) with non-colliding gantry pylons and finish-line banner.
+- **`UApexLapTimingComponent`** (`Track/ApexLapTimingComponent.h/.cpp`):
+  - Attached to `AApexFormulaVehicle`; enforces ordered checkpoint progression (`0 -> 1 -> ... -> N-1 -> 0`), rejects shortcuts/reverse crossings, records sector splits (`FApexLapRecord`), formats millisecond times (`MM:SS.mmm`), tracks `BestLapTimeSeconds` (ignoring invalidated laps), and syncs `AApexPlayerState`.
+- **`AApexTrackManager`** (`Track/ApexTrackManager.h/.cpp`):
+  - Links `AApexTrackSpline` and auto-generates/sorts ordered `AApexCheckpoint` gates along the loop, configuring vehicle `UApexLapTimingComponent` instances.
+  - Integrated with `AApexGameModeBase::RestartPlayer` to spawn players onto staggered starting grid slots (`P1`, `P2`, ...).
+- **Content Assets (`Content/ApexVelocity/`):**
+  - `Materials/M_TrackVertexColor` and `Maps/L_TestCircuit` (set as `GameDefaultMap` and `EditorStartupMap` in `Config/DefaultEngine.ini`).
+
+---
+
+## 7. Physics, Rendering & Scalability Decisions
 
 1. **Deterministic High-Speed Physics:** Async physics substepping (`MaxSubstepDeltaTime = 0.008333s`, `MaxSubsteps = 6`) in `Config/DefaultEngine.ini` prevents tire/suspension integration instability at 300+ km/h Formula speeds.
 2. **Rendering Pipeline:** DX12 + SM6 with Nanite, Virtual Shadow Maps, Software Lumen, and TSR tuned for 8 GB VRAM GPUs (`r.Streaming.PoolSize = 3072`, `r.Lumen.HardwareRayTracing = False`).

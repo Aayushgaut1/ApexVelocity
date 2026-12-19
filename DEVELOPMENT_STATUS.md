@@ -3,7 +3,7 @@
 **Last Updated:** 2026-12-19  
 **Current Branch:** `feature/project-foundation`  
 **GitHub Remote (`origin`):** `https://github.com/Aayushgaut1/ApexVelocity.git`  
-**Current Phase:** Phase 3 (Vehicle Foundation Completed & Verified on UE 5.9.0) — Ready for Phase 4 (Test Circuit)
+**Current Phase:** Phase 4 (Test Circuit Completed & Verified on UE 5.9.0) — Ready for Phase 5 (Racing System)
 
 ---
 
@@ -42,8 +42,8 @@ Configured in `Config/DefaultEngine.ini` and `Config/DefaultScalability.ini`:
 - [x] **Phase 1 — Environment Inspection:** System specs, compilers, SDKs, UE5, disk space, and Git inspected and documented.
 - [x] **Phase 2 — Project Creation:** Native UE5.9 C++ project (`ApexVelocity.uproject` bound to `5.9`), VS solution generated, `ApexVelocityEditor Win64 Development` compiled cleanly, and `-game` startup/shutdown (`ApexGameModeBase::StartPlay`) verified with exit code `0`.
 - [x] **Phase 3 — Vehicle Foundation:** Implemented `UApexFormulaWheelBase`/`Front`/`Rear`, `UApexVehicleMovementComponent` (798 kg chassis, 15,000 RPM V6 hybrid curve, 8-speed sequential transmission, Ackermann steering, DRS aero toggle, brake bias, telemetry), `AApexFormulaVehicle` (4-mode camera rig + rear view + Enhanced Input), UE5 Input/Blueprint/SkeletalMesh/PhysicsAsset assets, and verified both `ApexVelocity.Vehicle.Foundation` and `ApexVelocity.Vehicle.PhysicsSimulation` tests (`TestExitCode: 0`).
-- [ ] **Phase 4 — Test Circuit:** Next active milestone.
-- [ ] **Phase 5 — Racing System**
+- [x] **Phase 4 — Test Circuit:** Implemented `AApexTrackSpline` (1769.3 m closed-loop procedural asphalt/curbs/runoff/barriers + staggered grid & track-limit queries), `AApexCheckpoint`, `UApexLapTimingComponent` (ordered anti-shortcut progression, sector splits, millisecond formatting, best-lap tracking), `AApexTrackManager`, `AApexGameModeBase::RestartPlayer` grid spawning, `AApexPlayerState` replicated timing fields, `M_TrackVertexColor` material, and `L_TestCircuit.umap` (`GameDefaultMap` & `EditorStartupMap`). Verified `ApexVelocity.Track.CircuitAndLapTiming`, `ApexVelocity.Vehicle.*`, and `-game` `L_TestCircuit` boot (`ExitCode: 0`).
+- [ ] **Phase 5 — Racing System:** Next active milestone.
 - [ ] **Phase 6 — AI Opponents**
 - [ ] **Phase 7 — Graphics**
 - [ ] **Phase 8 — Multiplayer**
@@ -60,3 +60,4 @@ Configured in `Config/DefaultEngine.ini` and `Config/DefaultScalability.ini`:
 | 2026-12-19 | C++ Toolchain Setup | **Not Built (UE5 Pending)** | Installed & verified VS 2022 Community (`17.14.47` on `E:\`), MSVC `14.44.35207`, Windows 11 SDK `10.0.26100.0`, and .NET 8 SDK `8.0.428`. |
 | 2026-12-19 | Phase 2 Build & Smoke Test | **Succeeded (`ExitCode: 0`)** | Bound to UE `5.9.0`; added `ModuleDirectory` to `PublicIncludePaths`; built `ApexVelocityEditor Win64 Development` (10/10 actions, `UnrealEditor-ApexVelocity.dll`); verified `ApexVelocity` module, `ChaosVehicles`, `EnhancedInput`, `Niagara`, and `ApexGameModeBase::StartPlay` via `UnrealEditor-Cmd.exe -game`. |
 | 2026-12-19 | Phase 3 Vehicle Foundation | **Succeeded (`ExitCode: 0`)** | Built `ApexVelocityEditor` with Vehicle C++ classes + Editor assets (`IMC_FormulaDriving`, 10 `IA_*`, `SKM_ApexFormulaCar`, `PA_ApexFormulaCar`, `BP_ApexFormulaVehicle`, `BP_ApexGameMode`). Passed `ApexVelocity.Vehicle.Foundation` and `ApexVelocity.Vehicle.PhysicsSimulation` (2.0s throttle: `1366.5 cm`, `49.4 km/h`, `5067 RPM`; steer yaw `0.10 -> 18.13 deg`; brake `56.2 -> 22.2 km/h`). |
+| 2026-12-19 | Phase 4 Test Circuit | **Succeeded (`ExitCode: 0`)** | Migrated project to `E:\UnrealEngine\Projects\ApexVelocity`; built procedural spline circuit (`1769.3 m`), checkpoints, staggered starting grid, lap/sector timing, and `L_TestCircuit.umap`. Passed all 3 `ApexVelocity.` automation tests (`CircuitAndLapTiming`, `Foundation`, `PhysicsSimulation`) and `-game` `L_TestCircuit` load (`0.28s`, `BP_ApexGameMode_C`). |

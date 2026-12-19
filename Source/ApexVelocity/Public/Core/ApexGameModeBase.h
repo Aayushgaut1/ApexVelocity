@@ -17,4 +17,8 @@ public:
 	AApexGameModeBase();
 
 	virtual void StartPlay() override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
+
+private:
+	int32 NextGridSlotIndex = 0;
 };

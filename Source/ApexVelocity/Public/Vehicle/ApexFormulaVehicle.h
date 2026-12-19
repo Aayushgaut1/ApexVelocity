@@ -5,6 +5,7 @@
 #include "InputActionValue.h"
 #include "ApexFormulaVehicle.generated.h"
 
+class UApexLapTimingComponent;
 class UApexVehicleMovementComponent;
 class UCameraComponent;
 class USpringArmComponent;
@@ -44,6 +45,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|Vehicle")
 	UApexVehicleMovementComponent* GetApexMovement() const;
 
+	/** Returns the lap and sector timing component attached to this vehicle. */
+	UFUNCTION(BlueprintPure, Category = "Apex|Timing")
+	UApexLapTimingComponent* GetLapTimingComponent() const { return LapTimingComponent; }
+
 	/** Switches to the next camera mode in EApexCameraMode order. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Camera")
 	void CycleCameraMode();
@@ -61,6 +66,9 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Timing")
+	TObjectPtr<UApexLapTimingComponent> LapTimingComponent;
 
 	// --- Camera Components ---
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Camera")

@@ -1,6 +1,9 @@
 #include "Vehicle/ApexFormulaVehicle.h"
 #include "Vehicle/ApexVehicleMovementComponent.h"
 #include "Vehicle/ApexFormulaWheel.h"
+#include "EngineUtils.h"
+#include "Track/ApexLapTimingComponent.h"
+#include "Track/ApexTrackManager.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/LocalPlayer.h"
@@ -34,6 +37,8 @@ AApexFormulaVehicle::AApexFormulaVehicle(const FObjectInitializer& ObjectInitial
 		VehicleMesh->SetAngularDamping(0.05f);
 		VehicleMesh->SetLinearDamping(0.01f);
 	}
+
+	LapTimingComponent = CreateDefaultSubobject<UApexLapTimingComponent>(TEXT("LapTimingComponent"));
 
 	ConfigureDefaultWheels();
 	SetupCameraRig();
@@ -133,6 +138,19 @@ void AApexFormulaVehicle::BeginPlay()
 {
 	Super::BeginPlay();
 	UpdateActiveCamera();
+
+	if (LapTimingComponent)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			for (TActorIterator<AApexTrackManager> It(World); It; ++It)
+			{
+				(*It)->InitializeCircuit();
+				LapTimingComponent->ConfigureCheckpoints((*It)->GetTotalCheckpoints());
+				break;
+			}
+		}
+	}
 }
 
 void AApexFormulaVehicle::Tick(float DeltaSeconds)
