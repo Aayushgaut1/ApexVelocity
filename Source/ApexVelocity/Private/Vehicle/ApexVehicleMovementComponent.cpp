@@ -1,0 +1,247 @@
+#include "Vehicle/ApexVehicleMovementComponent.h"
+#include "Components/SkinnedMeshComponent.h"
+#include "Vehicle/ApexFormulaWheel.h"
+
+namespace
+{
+	constexpr float CmPerSecToKMH = 0.036f;
+	constexpr float MinBrakeBias = 0.48f;
+	constexpr float MaxBrakeBias = 0.64f;
+	constexpr float DRSBrakeCancelThreshold = 0.05f;
+	constexpr float DRSThrottleCancelThreshold = 0.35f;
+}
+
+UApexVehicleMovementComponent::UApexVehicleMovementComponent(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	bReverseAsBrake = false;
+	bThrottleAsBrake = false;
+	bRequiresControllerForInputs = true;
+
+	bSuspensionEnabled = true;
+	bWheelFrictionEnabled = true;
+	bLegacyWheelFrictionPosition = true;
+	bMechanicalSimEnabled = true;
+
+	ConfigureFormulaChassisAndAero();
+	ConfigureFormulaPowertrain();
+	ConfigureFormulaSteeringAndInputs();
+}
+
+void UApexVehicleMovementComponent::ConfigureFormulaChassisAndAero()
+{
+	// Modern Formula car minimum weight & low central mass distribution (CG ~28 cm above ground)
+	Mass = 798.0f;
+	bEnableCenterOfMassOverride = true;
+	CenterOfMassOverride = FVector(-10.0f, 0.0f, 28.0f);
+	ChassisWidth = 200.0f;
+	ChassisHeight = 95.0f;
+	InertiaTensorScale = FVector(0.85f, 0.90f, 0.90f);
+
+	DragCoefficient = BaseDragCoefficient;
+	DownforceCoefficient = BaseDownforceCoefficient;
+
+	// Use Chaos chassis speed-squared aero (DragCoefficient & DownforceCoefficient)
+	// for clean, oscillation-free downforce and DRS state switching.
+	Aerofoils.Reset();
+}
+
+void UApexVehicleMovementComponent::ConfigureFormulaPowertrain()
+{
+	bMechanicalSimEnabled = true;
+
+	// High-revving Formula V6 Hybrid torque profile (4,000 - 15,000 RPM)
+	EngineSetup.EngineIdleRPM = 4000.0f;
+	EngineSetup.MaxRPM = 15000.0f;
+	EngineSetup.MaxTorque = 680.0f;
+	EngineSetup.EngineBrakeEffect = 0.25f;
+	EngineSetup.EngineRevUpMOI = 1.2f;
+	EngineSetup.EngineRevDownRate = 3500.0f;
+
+	if (FRichCurve* TorqueCurve = EngineSetup.TorqueCurve.GetRichCurve())
+	{
+		TorqueCurve->Reset();
+		// Includes low-RPM hybrid MGU-K torque fill for crisp standing-start launches
+		TorqueCurve->AddKey(0.0f, 0.55f);
+		TorqueCurve->AddKey(4000.0f, 0.78f);
+		TorqueCurve->AddKey(7500.0f, 0.92f);
+		TorqueCurve->AddKey(10500.0f, 1.00f);
+		TorqueCurve->AddKey(13000.0f, 0.98f);
+		TorqueCurve->AddKey(14500.0f, 0.88f);
+		TorqueCurve->AddKey(15000.0f, 0.72f);
+	}
+
+	// Rear-wheel drive differential
+	DifferentialSetup.DifferentialType = EVehicleDifferential::RearWheelDrive;
+	DifferentialSetup.FrontRearSplit = 1.0f;
+
+	// 8-speed seamless-shift sequential transmission
+	TransmissionSetup.bUseAutomaticGears = false;
+	TransmissionSetup.bUseAutoReverse = false;
+	TransmissionSetup.FinalRatio = 3.45f;
+	TransmissionSetup.ForwardGearRatios = { 3.30f, 2.55f, 2.04f, 1.67f, 1.40f, 1.19f, 1.03f, 0.91f };
+	TransmissionSetup.ReverseGearRatios = { 3.20f };
+	TransmissionSetup.ChangeUpRPM = 13200.0f;
+	TransmissionSetup.ChangeDownRPM = 8200.0f;
+	TransmissionSetup.GearChangeTime = 0.04f;
+	TransmissionSetup.TransmissionEfficiency = 0.95f;
+}
+
+void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
+{
+	SteeringSetup.SteeringType = ESteeringType::Ackermann;
+	SteeringSetup.AngleRatio = 0.75f;
+
+	if (FRichCurve* SteerCurve = SteeringSetup.SteeringCurve.GetRichCurve())
+	{
+		SteerCurve->Reset();
+		SteerCurve->AddKey(0.0f, 1.00f);
+		SteerCurve->AddKey(40.0f, 0.82f);
+		SteerCurve->AddKey(90.0f, 0.58f);
+		SteerCurve->AddKey(150.0f, 0.40f);
+		SteerCurve->AddKey(220.0f, 0.28f);
+	}
+
+	// Snappy simulator pedal/steering response
+	ThrottleInputRate.RiseRate = 12.0f;
+	ThrottleInputRate.FallRate = 14.0f;
+	ThrottleInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
+
+	BrakeInputRate.RiseRate = 14.0f;
+	BrakeInputRate.FallRate = 16.0f;
+	BrakeInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
+
+	SteeringInputRate.RiseRate = 8.0f;
+	SteeringInputRate.FallRate = 10.0f;
+	SteeringInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
+}
+
+bool UApexVehicleMovementComponent::CanCreateVehicle() const
+{
+	if (const USkinnedMeshComponent* SkinnedMesh = Cast<USkinnedMeshComponent>(GetMesh()))
+	{
+		if (SkinnedMesh->GetSkinnedAsset() == nullptr)
+		{
+			return false;
+		}
+	}
+
+	return Super::CanCreateVehicle();
+}
+
+void UApexVehicleMovementComponent::PreTickGT(float DeltaTime)
+{
+	Super::PreTickGT(DeltaTime);
+
+	if (bDRSEnabled)
+	{
+		const bool bBraking = RawBrakeInput > DRSBrakeCancelThreshold;
+		const bool bOffThrottle = RawThrottleInput < DRSThrottleCancelThreshold;
+		const bool bTooSlow = GetSpeedKMH() < DRSMinimumSpeedKMH;
+		if (bBraking || bOffThrottle || bTooSlow)
+		{
+			SetDRSEnabled(false);
+		}
+	}
+}
+
+void UApexVehicleMovementComponent::SetDRSEnabled(bool bEnable)
+{
+	const bool bShouldEnable = bEnable
+		&& (GetSpeedKMH() >= DRSMinimumSpeedKMH)
+		&& (RawBrakeInput <= DRSBrakeCancelThreshold);
+
+	if (bDRSEnabled == bShouldEnable)
+	{
+		return;
+	}
+
+	bDRSEnabled = bShouldEnable;
+	ApplyCurrentAeroCoefficients();
+}
+
+void UApexVehicleMovementComponent::ToggleDRS()
+{
+	SetDRSEnabled(!bDRSEnabled);
+}
+
+void UApexVehicleMovementComponent::ApplyCurrentAeroCoefficients()
+{
+	SetDragCoefficient(bDRSEnabled ? DRSDragCoefficient : BaseDragCoefficient);
+	SetDownforceCoefficient(bDRSEnabled ? DRSDownforceCoefficient : BaseDownforceCoefficient);
+}
+
+void UApexVehicleMovementComponent::SetBrakeBias(float NewFrontBrakeBias)
+{
+	FrontBrakeBias = FMath::Clamp(NewFrontBrakeBias, MinBrakeBias, MaxBrakeBias);
+	const float FrontTorque = TotalAxleBrakeTorque * FrontBrakeBias;
+	const float RearTorque = TotalAxleBrakeTorque * (1.0f - FrontBrakeBias);
+
+	for (int32 Index = 0; Index < Wheels.Num(); ++Index)
+	{
+		if (const UChaosVehicleWheel* Wheel = Wheels[Index])
+		{
+			const float TargetTorque = (Wheel->AxleType == EAxleType::Front) ? FrontTorque : RearTorque;
+			SetWheelMaxBrakeTorque(Index, TargetTorque);
+		}
+	}
+}
+
+void UApexVehicleMovementComponent::SetAllWheelsABSEnabled(bool bEnable)
+{
+	for (int32 Index = 0; Index < Wheels.Num(); ++Index)
+	{
+		SetABSEnabled(Index, bEnable);
+	}
+}
+
+void UApexVehicleMovementComponent::SetAllWheelsTractionControlEnabled(bool bEnable)
+{
+	for (int32 Index = 0; Index < Wheels.Num(); ++Index)
+	{
+		if (const UChaosVehicleWheel* Wheel = Wheels[Index])
+		{
+			if (Wheel->bAffectedByEngine)
+			{
+				SetTractionControlEnabled(Index, bEnable);
+			}
+		}
+	}
+}
+
+void UApexVehicleMovementComponent::SetAutomaticShiftingEnabled(bool bEnable)
+{
+	SetUseAutomaticGears(bEnable);
+}
+
+float UApexVehicleMovementComponent::GetSpeedKMH() const
+{
+	return FMath::Abs(GetForwardSpeed()) * CmPerSecToKMH;
+}
+
+FApexVehicleTelemetry UApexVehicleMovementComponent::GetVehicleTelemetry() const
+{
+	FApexVehicleTelemetry Telemetry;
+	Telemetry.SpeedKMH = GetSpeedKMH();
+	Telemetry.SpeedMPH = FMath::Abs(GetForwardSpeedMPH());
+	Telemetry.EngineRPM = GetEngineRotationSpeed();
+	Telemetry.MaxRPM = FMath::Max(1.0f, GetEngineMaxRotationSpeed());
+	Telemetry.NormalizedRPM = FMath::Clamp(Telemetry.EngineRPM / Telemetry.MaxRPM, 0.0f, 1.0f);
+	Telemetry.CurrentGear = GetCurrentGear();
+	Telemetry.Throttle = RawThrottleInput;
+	Telemetry.Brake = RawBrakeInput;
+	Telemetry.Steering = RawSteeringInput;
+	Telemetry.LateralG = VehicleState.LocalGForce.Y;
+	Telemetry.LongitudinalG = VehicleState.LocalGForce.X;
+	Telemetry.bDRSActive = bDRSEnabled;
+
+	const int32 WheelCount = GetNumWheels();
+	for (int32 Index = 0; Index < WheelCount; ++Index)
+	{
+		const FWheelStatus& Status = GetWheelState(Index);
+		Telemetry.bABSActive |= Status.bABSActivated;
+		Telemetry.bWheelSlipping |= (Status.bIsSlipping || Status.bIsSkidding);
+	}
+
+	return Telemetry;
+}

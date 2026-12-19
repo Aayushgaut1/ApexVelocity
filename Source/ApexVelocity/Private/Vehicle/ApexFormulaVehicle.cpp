@@ -1,0 +1,460 @@
+#include "Vehicle/ApexFormulaVehicle.h"
+#include "Vehicle/ApexVehicleMovementComponent.h"
+#include "Vehicle/ApexFormulaWheel.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/LocalPlayer.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+
+namespace
+{
+	UInputAction* CreateTransientInputAction(UObject* Outer, const TCHAR* Name, EInputActionValueType ValueType)
+	{
+		UInputAction* Action = NewObject<UInputAction>(Outer, FName(Name), RF_Transient);
+		Action->ValueType = ValueType;
+		return Action;
+	}
+}
+
+AApexFormulaVehicle::AApexFormulaVehicle(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UApexVehicleMovementComponent>(AWheeledVehiclePawn::VehicleMovementComponentName))
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	if (USkeletalMeshComponent* VehicleMesh = GetMesh())
+	{
+		VehicleMesh->SetSimulatePhysics(true);
+		VehicleMesh->SetCollisionProfileName(TEXT("Vehicle"));
+		VehicleMesh->SetAngularDamping(0.05f);
+		VehicleMesh->SetLinearDamping(0.01f);
+	}
+
+	ConfigureDefaultWheels();
+	SetupCameraRig();
+}
+
+void AApexFormulaVehicle::ConfigureDefaultWheels()
+{
+	UApexVehicleMovementComponent* ApexMovement = GetApexMovement();
+	if (!ApexMovement)
+	{
+		return;
+	}
+
+	struct FWheelInitEntry
+	{
+		TSubclassOf<UChaosVehicleWheel> WheelClass;
+		FName BoneName;
+		FVector Offset;
+	};
+
+	const FWheelInitEntry Entries[4] =
+	{
+		{ UApexFormulaFrontWheel::StaticClass(), TEXT("Wheel_FL"), FVector::ZeroVector },
+		{ UApexFormulaFrontWheel::StaticClass(), TEXT("Wheel_FR"), FVector::ZeroVector },
+		{ UApexFormulaRearWheel::StaticClass(),  TEXT("Wheel_RL"), FVector::ZeroVector },
+		{ UApexFormulaRearWheel::StaticClass(),  TEXT("Wheel_RR"), FVector::ZeroVector }
+	};
+
+	ApexMovement->WheelSetups.SetNum(4);
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		ApexMovement->WheelSetups[Index].WheelClass = Entries[Index].WheelClass;
+		ApexMovement->WheelSetups[Index].BoneName = Entries[Index].BoneName;
+		ApexMovement->WheelSetups[Index].AdditionalOffset = Entries[Index].Offset;
+	}
+}
+
+void AApexFormulaVehicle::SetupCameraRig()
+{
+	USkeletalMeshComponent* RootMesh = GetMesh();
+
+	// 1. Broadcast T-Cam (roll hoop POV)
+	TCamSpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("TCamSpringArm"));
+	TCamSpringArm->SetupAttachment(RootMesh);
+	TCamSpringArm->SetRelativeLocation(FVector(-35.0f, 0.0f, 128.0f));
+	TCamSpringArm->TargetArmLength = 25.0f;
+	TCamSpringArm->SetRelativeRotation(FRotator(-6.0f, 0.0f, 0.0f));
+	TCamSpringArm->bDoCollisionTest = false;
+	TCamSpringArm->bEnableCameraLag = false;
+
+	TCamCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("TCamCamera"));
+	TCamCamera->SetupAttachment(TCamSpringArm, USpringArmComponent::SocketName);
+	TCamCamera->SetFieldOfView(88.0f);
+
+	// 2. Cockpit / Halo POV
+	CockpitCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("CockpitCamera"));
+	CockpitCamera->SetupAttachment(RootMesh);
+	CockpitCamera->SetRelativeLocation(FVector(10.0f, 0.0f, 72.0f));
+	CockpitCamera->SetRelativeRotation(FRotator(-2.0f, 0.0f, 0.0f));
+	CockpitCamera->SetFieldOfView(86.0f);
+
+	// 3. Trailing Chase Camera
+	ChaseSpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("ChaseSpringArm"));
+	ChaseSpringArm->SetupAttachment(RootMesh);
+	ChaseSpringArm->SetRelativeLocation(FVector(0.0f, 0.0f, 110.0f));
+	ChaseSpringArm->TargetArmLength = 460.0f;
+	ChaseSpringArm->SocketOffset = FVector(0.0f, 0.0f, 45.0f);
+	ChaseSpringArm->SetRelativeRotation(FRotator(-10.0f, 0.0f, 0.0f));
+	ChaseSpringArm->bDoCollisionTest = true;
+	ChaseSpringArm->bEnableCameraLag = true;
+	ChaseSpringArm->CameraLagSpeed = 14.0f;
+	ChaseSpringArm->bEnableCameraRotationLag = true;
+	ChaseSpringArm->CameraRotationLagSpeed = 12.0f;
+
+	ChaseCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ChaseCamera"));
+	ChaseCamera->SetupAttachment(ChaseSpringArm, USpringArmComponent::SocketName);
+	ChaseCamera->SetFieldOfView(ChaseBaseFOV);
+
+	// 4. Nose / Front Wing Camera
+	NoseCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("NoseCamera"));
+	NoseCamera->SetupAttachment(RootMesh);
+	NoseCamera->SetRelativeLocation(FVector(170.0f, 0.0f, 42.0f));
+	NoseCamera->SetRelativeRotation(FRotator(-1.5f, 0.0f, 0.0f));
+	NoseCamera->SetFieldOfView(92.0f);
+
+	// 5. Rear-View Mirror / Look-Back Camera
+	RearCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("RearCamera"));
+	RearCamera->SetupAttachment(RootMesh);
+	RearCamera->SetRelativeLocation(FVector(-140.0f, 0.0f, 105.0f));
+	RearCamera->SetRelativeRotation(FRotator(-4.0f, 180.0f, 0.0f));
+	RearCamera->SetFieldOfView(90.0f);
+
+	UpdateActiveCamera();
+}
+
+void AApexFormulaVehicle::BeginPlay()
+{
+	Super::BeginPlay();
+	UpdateActiveCamera();
+}
+
+void AApexFormulaVehicle::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UpdateChaseCameraFOV(DeltaSeconds);
+}
+
+void AApexFormulaVehicle::UpdateChaseCameraFOV(float DeltaSeconds)
+{
+	if (!ChaseCamera || CurrentCameraMode != EApexCameraMode::Chase || bIsLookingBack)
+	{
+		return;
+	}
+
+	const UApexVehicleMovementComponent* ApexMovement = GetApexMovement();
+	const float SpeedKMH = ApexMovement ? ApexMovement->GetSpeedKMH() : 0.0f;
+	const float SpeedAlpha = FMath::Clamp(SpeedKMH / FMath::Max(1.0f, ChaseMaxFOVSpeedKMH), 0.0f, 1.0f);
+	const float TargetFOV = FMath::Lerp(ChaseBaseFOV, ChaseMaxSpeedFOV, SpeedAlpha);
+	ChaseCamera->SetFieldOfView(FMath::FInterpTo(ChaseCamera->FieldOfView, TargetFOV, DeltaSeconds, 6.0f));
+}
+
+void AApexFormulaVehicle::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+
+	APlayerController* PC = Cast<APlayerController>(Controller);
+	if (!PC || !PC->IsLocalPlayerController())
+	{
+		return;
+	}
+
+	EnsureRuntimeInputDefaults();
+
+	if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem =
+		ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+	{
+		if (VehicleMappingContext)
+		{
+			InputSubsystem->RemoveMappingContext(VehicleMappingContext);
+			InputSubsystem->AddMappingContext(VehicleMappingContext, 1);
+		}
+	}
+}
+
+void AApexFormulaVehicle::EnsureRuntimeInputDefaults()
+{
+	if (!ThrottleAction)     { ThrottleAction = CreateTransientInputAction(this, TEXT("IA_Runtime_Throttle"), EInputActionValueType::Axis1D); }
+	if (!BrakeAction)        { BrakeAction = CreateTransientInputAction(this, TEXT("IA_Runtime_Brake"), EInputActionValueType::Axis1D); }
+	if (!SteerAction)        { SteerAction = CreateTransientInputAction(this, TEXT("IA_Runtime_Steer"), EInputActionValueType::Axis1D); }
+	if (!HandbrakeAction)    { HandbrakeAction = CreateTransientInputAction(this, TEXT("IA_Runtime_Handbrake"), EInputActionValueType::Boolean); }
+	if (!GearUpAction)       { GearUpAction = CreateTransientInputAction(this, TEXT("IA_Runtime_GearUp"), EInputActionValueType::Boolean); }
+	if (!GearDownAction)     { GearDownAction = CreateTransientInputAction(this, TEXT("IA_Runtime_GearDown"), EInputActionValueType::Boolean); }
+	if (!CycleCameraAction)  { CycleCameraAction = CreateTransientInputAction(this, TEXT("IA_Runtime_CycleCamera"), EInputActionValueType::Boolean); }
+	if (!DRSAction)          { DRSAction = CreateTransientInputAction(this, TEXT("IA_Runtime_DRS"), EInputActionValueType::Boolean); }
+	if (!LookBackAction)     { LookBackAction = CreateTransientInputAction(this, TEXT("IA_Runtime_LookBack"), EInputActionValueType::Boolean); }
+	if (!ResetVehicleAction) { ResetVehicleAction = CreateTransientInputAction(this, TEXT("IA_Runtime_ResetVehicle"), EInputActionValueType::Boolean); }
+
+	if (VehicleMappingContext)
+	{
+		return;
+	}
+
+	UInputMappingContext* RuntimeIMC = NewObject<UInputMappingContext>(this, TEXT("IMC_Runtime_FormulaVehicle"), RF_Transient);
+
+	// Throttle & Brake (Keyboard + Gamepad Triggers)
+	RuntimeIMC->MapKey(ThrottleAction, EKeys::W);
+	RuntimeIMC->MapKey(ThrottleAction, EKeys::Up);
+	RuntimeIMC->MapKey(ThrottleAction, EKeys::Gamepad_RightTriggerAxis);
+
+	RuntimeIMC->MapKey(BrakeAction, EKeys::S);
+	RuntimeIMC->MapKey(BrakeAction, EKeys::Down);
+	RuntimeIMC->MapKey(BrakeAction, EKeys::Gamepad_LeftTriggerAxis);
+
+	// Steering (A/D, Left/Right, Gamepad Left X)
+	UInputModifierNegate* NegateSteer = NewObject<UInputModifierNegate>(RuntimeIMC);
+	NegateSteer->bX = true;
+	NegateSteer->bY = false;
+	NegateSteer->bZ = false;
+
+	FEnhancedActionKeyMapping& SteerLeftA = RuntimeIMC->MapKey(SteerAction, EKeys::A);
+	SteerLeftA.Modifiers.Add(NegateSteer);
+	FEnhancedActionKeyMapping& SteerLeftArrow = RuntimeIMC->MapKey(SteerAction, EKeys::Left);
+	SteerLeftArrow.Modifiers.Add(NegateSteer);
+
+	RuntimeIMC->MapKey(SteerAction, EKeys::D);
+	RuntimeIMC->MapKey(SteerAction, EKeys::Right);
+	RuntimeIMC->MapKey(SteerAction, EKeys::Gamepad_LeftX);
+
+	// Sequential Shifting, Handbrake, DRS, Camera, Look Back, Reset
+	RuntimeIMC->MapKey(GearUpAction, EKeys::E);
+	RuntimeIMC->MapKey(GearUpAction, EKeys::LeftShift);
+	RuntimeIMC->MapKey(GearUpAction, EKeys::Gamepad_FaceButton_Right);
+
+	RuntimeIMC->MapKey(GearDownAction, EKeys::Q);
+	RuntimeIMC->MapKey(GearDownAction, EKeys::LeftControl);
+	RuntimeIMC->MapKey(GearDownAction, EKeys::Gamepad_FaceButton_Left);
+
+	RuntimeIMC->MapKey(HandbrakeAction, EKeys::SpaceBar);
+	RuntimeIMC->MapKey(HandbrakeAction, EKeys::Gamepad_FaceButton_Bottom);
+
+	RuntimeIMC->MapKey(CycleCameraAction, EKeys::C);
+	RuntimeIMC->MapKey(CycleCameraAction, EKeys::Gamepad_FaceButton_Top);
+
+	RuntimeIMC->MapKey(DRSAction, EKeys::F);
+	RuntimeIMC->MapKey(DRSAction, EKeys::Gamepad_RightShoulder);
+
+	RuntimeIMC->MapKey(LookBackAction, EKeys::B);
+	RuntimeIMC->MapKey(LookBackAction, EKeys::Gamepad_RightThumbstick);
+
+	RuntimeIMC->MapKey(ResetVehicleAction, EKeys::R);
+
+	VehicleMappingContext = RuntimeIMC;
+}
+
+void AApexFormulaVehicle::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	EnsureRuntimeInputDefaults();
+
+	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!EnhancedInput)
+	{
+		return;
+	}
+
+	EnhancedInput->BindAction(ThrottleAction, ETriggerEvent::Triggered, this, &AApexFormulaVehicle::HandleThrottle);
+	EnhancedInput->BindAction(ThrottleAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleThrottle);
+
+	EnhancedInput->BindAction(BrakeAction, ETriggerEvent::Triggered, this, &AApexFormulaVehicle::HandleBrake);
+	EnhancedInput->BindAction(BrakeAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleBrake);
+
+	EnhancedInput->BindAction(SteerAction, ETriggerEvent::Triggered, this, &AApexFormulaVehicle::HandleSteer);
+	EnhancedInput->BindAction(SteerAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleSteer);
+
+	EnhancedInput->BindAction(HandbrakeAction, ETriggerEvent::Started, this, &AApexFormulaVehicle::HandleHandbrakePressed);
+	EnhancedInput->BindAction(HandbrakeAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleHandbrakeReleased);
+
+	EnhancedInput->BindAction(GearUpAction, ETriggerEvent::Started, this, &AApexFormulaVehicle::HandleGearUpPressed);
+	EnhancedInput->BindAction(GearUpAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleGearUpReleased);
+	EnhancedInput->BindAction(GearDownAction, ETriggerEvent::Started, this, &AApexFormulaVehicle::HandleGearDownPressed);
+	EnhancedInput->BindAction(GearDownAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleGearDownReleased);
+	EnhancedInput->BindAction(CycleCameraAction, ETriggerEvent::Started, this, &AApexFormulaVehicle::HandleCycleCamera);
+	EnhancedInput->BindAction(DRSAction, ETriggerEvent::Started, this, &AApexFormulaVehicle::HandleToggleDRS);
+
+	EnhancedInput->BindAction(LookBackAction, ETriggerEvent::Started, this, &AApexFormulaVehicle::HandleLookBackPressed);
+	EnhancedInput->BindAction(LookBackAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleLookBackReleased);
+
+	EnhancedInput->BindAction(ResetVehicleAction, ETriggerEvent::Started, this, &AApexFormulaVehicle::HandleResetVehicle);
+}
+
+UApexVehicleMovementComponent* AApexFormulaVehicle::GetApexMovement() const
+{
+	return Cast<UApexVehicleMovementComponent>(GetVehicleMovement());
+}
+
+void AApexFormulaVehicle::CycleCameraMode()
+{
+	const uint8 NextIndex = (static_cast<uint8>(CurrentCameraMode) + 1) % 4;
+	SetCameraMode(static_cast<EApexCameraMode>(NextIndex));
+}
+
+void AApexFormulaVehicle::SetCameraMode(EApexCameraMode NewMode)
+{
+	CurrentCameraMode = NewMode;
+	UpdateActiveCamera();
+}
+
+void AApexFormulaVehicle::UpdateActiveCamera()
+{
+	UCameraComponent* Cameras[5] =
+	{
+		TCamCamera,
+		CockpitCamera,
+		ChaseCamera,
+		NoseCamera,
+		RearCamera
+	};
+
+	UCameraComponent* TargetCamera = nullptr;
+	if (bIsLookingBack)
+	{
+		TargetCamera = RearCamera;
+	}
+	else
+	{
+		switch (CurrentCameraMode)
+		{
+		case EApexCameraMode::TCam:    TargetCamera = TCamCamera; break;
+		case EApexCameraMode::Cockpit: TargetCamera = CockpitCamera; break;
+		case EApexCameraMode::Chase:   TargetCamera = ChaseCamera; break;
+		case EApexCameraMode::Nose:    TargetCamera = NoseCamera; break;
+		}
+	}
+
+	for (UCameraComponent* Cam : Cameras)
+	{
+		if (Cam)
+		{
+			Cam->SetActive(Cam == TargetCamera);
+		}
+	}
+}
+
+void AApexFormulaVehicle::ResetVehicleUpright()
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->StopMovementImmediately();
+		ApexMovement->SetDRSEnabled(false);
+	}
+
+	const FVector CurrentLoc = GetActorLocation();
+	const FRotator UprightRot(0.0f, GetActorRotation().Yaw, 0.0f);
+	SetActorLocationAndRotation(CurrentLoc + FVector(0.0f, 0.0f, 60.0f), UprightRot, false, nullptr, ETeleportType::TeleportPhysics);
+
+	if (USkeletalMeshComponent* VehicleMesh = GetMesh())
+	{
+		VehicleMesh->SetPhysicsLinearVelocity(FVector::ZeroVector);
+		VehicleMesh->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+	}
+}
+
+void AApexFormulaVehicle::HandleThrottle(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetThrottleInput(FMath::Clamp(Value.Get<float>(), 0.0f, 1.0f));
+	}
+}
+
+void AApexFormulaVehicle::HandleBrake(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetBrakeInput(FMath::Clamp(Value.Get<float>(), 0.0f, 1.0f));
+	}
+}
+
+void AApexFormulaVehicle::HandleSteer(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetSteeringInput(FMath::Clamp(Value.Get<float>(), -1.0f, 1.0f));
+	}
+}
+
+void AApexFormulaVehicle::HandleHandbrakePressed(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetHandbrakeInput(true);
+	}
+}
+
+void AApexFormulaVehicle::HandleHandbrakeReleased(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetHandbrakeInput(false);
+	}
+}
+
+void AApexFormulaVehicle::HandleGearUpPressed(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetChangeUpInput(true);
+	}
+}
+
+void AApexFormulaVehicle::HandleGearUpReleased(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetChangeUpInput(false);
+	}
+}
+
+void AApexFormulaVehicle::HandleGearDownPressed(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetChangeDownInput(true);
+	}
+}
+
+void AApexFormulaVehicle::HandleGearDownReleased(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetChangeDownInput(false);
+	}
+}
+
+void AApexFormulaVehicle::HandleCycleCamera(const FInputActionValue& Value)
+{
+	CycleCameraMode();
+}
+
+void AApexFormulaVehicle::HandleToggleDRS(const FInputActionValue& Value)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->ToggleDRS();
+	}
+}
+
+void AApexFormulaVehicle::HandleLookBackPressed(const FInputActionValue& Value)
+{
+	bIsLookingBack = true;
+	UpdateActiveCamera();
+}
+
+void AApexFormulaVehicle::HandleLookBackReleased(const FInputActionValue& Value)
+{
+	bIsLookingBack = false;
+	UpdateActiveCamera();
+}
+
+void AApexFormulaVehicle::HandleResetVehicle(const FInputActionValue& Value)
+{
+	ResetVehicleUpright();
+}

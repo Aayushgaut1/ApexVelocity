@@ -29,5 +29,10 @@ public class ApexVelocity : ModuleRules
 			"OnlineSubsystem",
 			"OnlineSubsystemUtils"
 		});
+
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("UnrealEd");
+		}
 	}
 }

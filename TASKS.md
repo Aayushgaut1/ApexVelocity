@@ -23,12 +23,13 @@
 - [x] Generate Visual Studio project files and compile `ApexVelocityEditor Win64 Development` (`UnrealEditor-ApexVelocity.dll`)
 - [x] Verify `UnrealEditor-Cmd.exe` loads `ApexVelocity`, `ChaosVehicles`, `EnhancedInput`, `Niagara`, and `ApexGameModeBase::StartPlay` cleanly (`ExitCode: 0`)
 
-## Phase 3 — Vehicle Foundation
-- [ ] Formula racing vehicle Pawn (`AApexFormulaVehicle`)
-- [ ] Custom Chaos vehicle movement component & physics tuning
-- [ ] Front/rear Formula wheel configurations and tire slip curves
-- [ ] Steering, throttle, braking, sequential transmission, and pushrod-style suspension tuning
-- [ ] Multi-camera system (cockpit/halo, T-cam, chase, hood) & Enhanced Input mappings
+## Phase 3 — Vehicle Foundation (Completed)
+- [x] Formula racing vehicle Pawn (`AApexFormulaVehicle`) & Blueprint (`BP_ApexFormulaVehicle`, `BP_ApexGameMode`)
+- [x] Custom Chaos vehicle movement component & physics tuning (`UApexVehicleMovementComponent`, DRS, brake bias, telemetry)
+- [x] Front/rear Formula wheel configurations and Newton-calibrated tire slip curves (`UApexFormulaFrontWheel`, `UApexFormulaRearWheel`)
+- [x] Steering (Ackermann), throttle (15k RPM hybrid curve), braking, 8-speed sequential transmission, and pushrod-style suspension tuning
+- [x] Multi-camera system (`TCam`, `Cockpit`, speed-FOV `Chase`, `Nose`, `RearCamera`) & Enhanced Input mappings (`IMC_FormulaDriving` + 10 `IA_*` actions)
+- [x] Rigged 5-bone Formula SkeletalMesh (`SKM_ApexFormulaCar`) + PhysicsAsset (`PA_ApexFormulaCar`) & verified Chaos physics automation tests (`ApexVelocity.Vehicle.Foundation`, `ApexVelocity.Vehicle.PhysicsSimulation`)
 
 ## Phase 4 — Test Circuit
 - [ ] Drivable spline/landscape test circuit

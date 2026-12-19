@@ -1,0 +1,144 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ChaosWheeledVehicleMovementComponent.h"
+#include "ApexVehicleMovementComponent.generated.h"
+
+/**
+ * Snapshot of live Formula vehicle telemetry for HUD, AI, and replay/logging systems.
+ */
+USTRUCT(BlueprintType)
+struct APEXVELOCITY_API FApexVehicleTelemetry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float SpeedKMH = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float SpeedMPH = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float EngineRPM = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float MaxRPM = 15000.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float NormalizedRPM = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	int32 CurrentGear = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float Throttle = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float Brake = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float Steering = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float LateralG = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float LongitudinalG = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bDRSActive = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bABSActive = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bWheelSlipping = false;
+};
+
+/**
+ * Custom Chaos wheeled vehicle movement component tuned for Formula-style racing physics.
+ * Adds configurable DRS aero state, brake bias balancing, driver aid toggles, and live telemetry.
+ */
+UCLASS(ClassGroup = (Physics), meta = (BlueprintSpawnableComponent))
+class APEXVELOCITY_API UApexVehicleMovementComponent : public UChaosWheeledVehicleMovementComponent
+{
+	GENERATED_BODY()
+
+public:
+	UApexVehicleMovementComponent(const FObjectInitializer& ObjectInitializer);
+
+	virtual void PreTickGT(float DeltaTime) override;
+	virtual bool CanCreateVehicle() const override;
+
+	/** Enables or disables Drag Reduction System (DRS). Automatically closes if braking or below speed threshold. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Aero")
+	void SetDRSEnabled(bool bEnable);
+
+	UFUNCTION(BlueprintCallable, Category = "Apex|Aero")
+	void ToggleDRS();
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Aero")
+	bool IsDRSEnabled() const { return bDRSEnabled; }
+
+	/** Adjusts front/rear brake torque bias (0.48 = rear biased, 0.64 = front biased). */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Brakes")
+	void SetBrakeBias(float NewFrontBrakeBias);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Brakes")
+	float GetBrakeBias() const { return FrontBrakeBias; }
+
+	/** Toggles ABS across all wheels. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Assists")
+	void SetAllWheelsABSEnabled(bool bEnable);
+
+	/** Toggles Traction Control across driven rear wheels. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Assists")
+	void SetAllWheelsTractionControlEnabled(bool bEnable);
+
+	/** Switches between sequential manual shifting and automatic shifting assist. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Transmission")
+	void SetAutomaticShiftingEnabled(bool bEnable);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Telemetry")
+	float GetSpeedKMH() const;
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Telemetry")
+	FApexVehicleTelemetry GetVehicleTelemetry() const;
+
+protected:
+	/** Base aerodynamic drag coefficient with DRS closed. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.05"))
+	float BaseDragCoefficient = 0.78f;
+
+	/** Reduced drag coefficient with DRS wing flap open. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.05"))
+	float DRSDragCoefficient = 0.54f;
+
+	/** Base chassis downforce coefficient with DRS closed. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.0"))
+	float BaseDownforceCoefficient = 2.65f;
+
+	/** Reduced chassis downforce coefficient with DRS open. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.0"))
+	float DRSDownforceCoefficient = 2.05f;
+
+	/** Minimum forward speed (km/h) required to activate DRS. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.0"))
+	float DRSMinimumSpeedKMH = 100.0f;
+
+	/** Combined total brake torque capacity per wheel pair before bias split (Nm). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Brakes", meta = (ClampMin = "500.0"))
+	float TotalAxleBrakeTorque = 7500.0f;
+
+	/** Fraction of braking torque sent to the front axle [0.48 .. 0.64]. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Apex|Brakes", meta = (ClampMin = "0.48", ClampMax = "0.64"))
+	float FrontBrakeBias = 0.56f;
+
+private:
+	void ConfigureFormulaChassisAndAero();
+	void ConfigureFormulaPowertrain();
+	void ConfigureFormulaSteeringAndInputs();
+	void ApplyCurrentAeroCoefficients();
+
+	bool bDRSEnabled = false;
+};

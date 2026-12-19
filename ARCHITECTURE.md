@@ -52,14 +52,30 @@ Source/
 
 ## 4. Core Gameplay Framework (Phase 2 Foundation)
 
-- **`AApexGameModeBase`** (`Core/ApexGameModeBase.h/.cpp`): Server-authoritative default game mode configured in `Config/DefaultEngine.ini`. Binds `AApexGameStateBase`, `AApexPlayerController`, and `AApexPlayerState`.
+- **`AApexGameModeBase`** (`Core/ApexGameModeBase.h/.cpp`): Server-authoritative default game mode configured in `Config/DefaultEngine.ini`. Binds `AApexGameStateBase`, `AApexPlayerController`, `AApexPlayerState`, and `AApexFormulaVehicle` as `DefaultPawnClass`.
 - **`AApexGameStateBase`** (`Core/ApexGameStateBase.h/.cpp`): Replicated session state container (to be extended with race state machine, countdown, and lap limits).
 - **`AApexPlayerController`** (`Core/ApexPlayerController.h/.cpp`): Local player controller integrating `UEnhancedInputLocalPlayerSubsystem` and `DefaultInputMappingContext`.
 - **`AApexPlayerState`** (`Core/ApexPlayerState.h/.cpp`): Replicated per-driver telemetry and race timing container.
 
 ---
 
-## 5. Physics, Rendering & Scalability Decisions
+## 5. Formula Vehicle Foundation (Phase 3)
+
+- **`UApexFormulaWheelBase` / `UApexFormulaFrontWheel` / `UApexFormulaRearWheel`** (`Vehicle/ApexFormulaWheel.h/.cpp`):
+  - 18-inch Formula slick wheel profiles (`36.0 cm` radius, `30.5 cm` front / `40.5 cm` rear width, `10.5 kg` / `12.5 kg` wheel mass).
+  - Newton-calibrated `LateralSlipGraph` (`11,000 N` front / `12,500 N` rear peak lateral force before friction circle clip), pushrod suspension (`SpringRate = 320/360`, `SuspensionMaxRaise/Drop = 6.5 cm`, `SuspensionDampingRatio = 0.65`), and split carbon brake capacity (`4200 Nm` front / `3300 Nm` rear).
+- **`UApexVehicleMovementComponent`** (`Vehicle/ApexVehicleMovementComponent.h/.cpp`):
+  - Extends `UChaosWheeledVehicleMovementComponent` with a `798 kg` Formula chassis, `Z = 28 cm` CG height (`CenterOfMassOverride = (-10, 0, 28)`), `15,000 RPM` hybrid torque curve (`680 Nm` peak), 8-speed sequential gearbox (`0.04s` shift time), and Ackermann speed-sensitive steering.
+  - Adds Drag Reduction System (`SetDRSEnabled` / `ToggleDRS` with auto-cancel on braking, throttle lift, or `< 100 km/h`), runtime front/rear brake bias tuning (`[0.48 .. 0.64]`), ABS/TC/auto-shift toggles, missing-mesh safety in `CanCreateVehicle()`, and `FApexVehicleTelemetry`.
+- **`AApexFormulaVehicle`** (`Vehicle/ApexFormulaVehicle.h/.cpp`):
+  - Extends `AWheeledVehiclePawn` using `UApexVehicleMovementComponent` subobject override, 4-wheel bone bindings (`Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`), 4 switchable cameras (`TCam`, `Cockpit`, speed-reactive FOV `Chase`, `Nose`) + `RearCamera` look-back, and Enhanced Input bindings with transient keyboard/gamepad fallback.
+- **Content Assets (`Content/ApexVelocity/`):**
+  - `Input/IMC_FormulaDriving` and 10 `IA_*` actions (`IA_Throttle`, `IA_Brake`, `IA_Steer`, `IA_Handbrake`, `IA_GearUp`, `IA_GearDown`, `IA_CycleCamera`, `IA_DRS`, `IA_LookBack`, `IA_ResetVehicle`).
+  - `Vehicles/SKM_ApexFormulaCar` (5-bone `+X` forward Formula rig), `Vehicles/PA_ApexFormulaCar` (`Root_Chassis` collision box), `Vehicles/BP_ApexFormulaVehicle`, and `Blueprints/BP_ApexGameMode`.
+
+---
+
+## 6. Physics, Rendering & Scalability Decisions
 
 1. **Deterministic High-Speed Physics:** Async physics substepping (`MaxSubstepDeltaTime = 0.008333s`, `MaxSubsteps = 6`) in `Config/DefaultEngine.ini` prevents tire/suspension integration instability at 300+ km/h Formula speeds.
 2. **Rendering Pipeline:** DX12 + SM6 with Nanite, Virtual Shadow Maps, Software Lumen, and TSR tuned for 8 GB VRAM GPUs (`r.Streaming.PoolSize = 3072`, `r.Lumen.HardwareRayTracing = False`).
