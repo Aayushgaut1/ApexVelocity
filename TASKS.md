@@ -46,11 +46,11 @@
 - [x] Track limits detection & time/grid penalties (`UApexTrackLimitsComponent` warnings, lap invalidation, `+5.0s` penalty escalation, effective-time classification)
 - [x] Configurable lap counts & post-race results screen (`TotalRaceLaps`, `?Laps=N` URL option, `UApexRaceResultsWidget` + `RestartCurrentRace()`)
 
-## Phase 6 — AI Opponents
-- [ ] Spline-based optimal racing line & braking zone solver
-- [ ] AI steering, throttle, and trail-braking controller
-- [ ] Overtaking, defending, and spatial awareness avoidance
-- [ ] Configurable AI difficulty levels
+## Phase 6 — AI Opponents (Completed)
+- [x] Spline-based optimal racing line & braking zone solver (`UApexRacingLineSolver` cached on `AApexTrackManager`)
+- [x] AI steering, throttle, and trail-braking controller (`AApexAIController` + DRS & automatic 8-speed shifting)
+- [x] Overtaking, defending, and spatial awareness avoidance (`EvaluateTrafficAndRacecraft`)
+- [x] Configurable AI difficulty levels (`EApexAIDifficulty` Rookie..Legend, `AApexGameModeBase` `?AI=N` & `SetAIDifficulty`)
 
 ## Phase 7 — Graphics & Visual Polish
 - [ ] High-detail Formula car chassis/wheel/cockpit assets & PBR materials

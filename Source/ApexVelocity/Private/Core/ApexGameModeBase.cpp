@@ -1,9 +1,11 @@
 #include "Core/ApexGameModeBase.h"
+#include "AI/ApexAIController.h"
 #include "ApexVelocity.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/ApexGameStateBase.h"
 #include "Core/ApexPlayerController.h"
 #include "Core/ApexPlayerState.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -14,6 +16,36 @@
 #include "Vehicle/ApexFormulaVehicle.h"
 #include "Vehicle/ApexVehicleMovementComponent.h"
 
+namespace
+{
+	const TCHAR* GetAIDriverDisplayName(int32 Index)
+	{
+		static const TCHAR* Names[] =
+		{
+			TEXT("AI_01_Vance"),
+			TEXT("AI_02_Sato"),
+			TEXT("AI_03_Moreau"),
+			TEXT("AI_04_Lindqvist"),
+			TEXT("AI_05_Rossi"),
+			TEXT("AI_06_Almeida"),
+			TEXT("AI_07_Kowalski"),
+			TEXT("AI_08_Nakamura"),
+			TEXT("AI_09_OConnor"),
+			TEXT("AI_10_Richter"),
+			TEXT("AI_11_Bianchi"),
+			TEXT("AI_12_Silva"),
+			TEXT("AI_13_Keller"),
+			TEXT("AI_14_Novak"),
+			TEXT("AI_15_Park"),
+			TEXT("AI_16_Vermeulen"),
+			TEXT("AI_17_Diallo"),
+			TEXT("AI_18_Haddad"),
+			TEXT("AI_19_Soriano")
+		};
+		return Names[Index % UE_ARRAY_COUNT(Names)];
+	}
+}
+
 AApexGameModeBase::AApexGameModeBase()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -23,6 +55,7 @@ AApexGameModeBase::AApexGameModeBase()
 	PlayerControllerClass = AApexPlayerController::StaticClass();
 	PlayerStateClass = AApexPlayerState::StaticClass();
 	DefaultPawnClass = AApexFormulaVehicle::StaticClass();
+	AIControllerClass = AApexAIController::StaticClass();
 }
 
 void AApexGameModeBase::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -31,15 +64,26 @@ void AApexGameModeBase::InitGame(const FString& MapName, const FString& Options,
 
 	const int32 OptionLaps = UGameplayStatics::GetIntOption(Options, TEXT("Laps"), TotalRaceLaps);
 	TotalRaceLaps = FMath::Max(1, OptionLaps);
+
+	const int32 OptionAI = UGameplayStatics::GetIntOption(Options, TEXT("AI"), AIOpponentCount);
+	AIOpponentCount = FMath::Clamp(OptionAI, 0, 19);
 }
 
 void AApexGameModeBase::StartPlay()
 {
 	NextGridSlotIndex = 0;
+	bAISpawnedForSession = false;
 	NonPlayerFinishRecords.Reset();
 	Super::StartPlay();
 
-	FindOrInitializeTrackManager();
+	if (AApexTrackManager* TrackManager = FindOrInitializeTrackManager())
+	{
+		if (AIOpponentCount > 0)
+		{
+			SpawnAIOpponents();
+		}
+		TrackManager->InitializeCircuit();
+	}
 
 	if (AApexGameStateBase* GS = GetGameState<AApexGameStateBase>())
 	{
@@ -55,7 +99,8 @@ void AApexGameModeBase::StartPlay()
 		ForceLightsOut();
 	}
 
-	UE_LOG(LogApexVelocity, Log, TEXT("ApexGameModeBase::StartPlay initialized (TotalRaceLaps=%d)."), TotalRaceLaps);
+	UE_LOG(LogApexVelocity, Log, TEXT("ApexGameModeBase::StartPlay initialized (TotalRaceLaps=%d, AIOpponents=%d)."),
+		TotalRaceLaps, AIOpponentCount);
 }
 
 void AApexGameModeBase::Tick(float DeltaSeconds)
@@ -109,6 +154,112 @@ void AApexGameModeBase::SetTotalRaceLaps(int32 NewTotalRaceLaps)
 	}
 }
 
+void AApexGameModeBase::SetAIOpponentCount(int32 NewAICount)
+{
+	AIOpponentCount = FMath::Clamp(NewAICount, 0, 19);
+}
+
+void AApexGameModeBase::SetAIDifficulty(EApexAIDifficulty NewDifficulty)
+{
+	AIDifficulty = NewDifficulty;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AApexAIController> It(World); It; ++It)
+		{
+			It->SetDifficulty(NewDifficulty);
+		}
+	}
+}
+
+void AApexGameModeBase::SpawnAIOpponents()
+{
+	if (bAISpawnedForSession || AIOpponentCount <= 0)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	AApexTrackManager* TrackManager = FindOrInitializeTrackManager();
+	if (!World || !TrackManager)
+	{
+		return;
+	}
+
+	UClass* ResolvedVehicleClass = AIVehicleClass.Get();
+	if (!ResolvedVehicleClass)
+	{
+		if (DefaultPawnClass && DefaultPawnClass->IsChildOf(AApexFormulaVehicle::StaticClass()))
+		{
+			ResolvedVehicleClass = DefaultPawnClass.Get();
+		}
+		else
+		{
+			ResolvedVehicleClass = AApexFormulaVehicle::StaticClass();
+		}
+	}
+
+	UClass* ResolvedAIControllerClass = AIControllerClass.Get()
+		? AIControllerClass.Get()
+		: AApexAIController::StaticClass();
+
+	USkeletalMesh* FallbackMesh = LoadObject<USkeletalMesh>(
+		nullptr,
+		TEXT("/Game/ApexVelocity/Vehicles/SKM_ApexFormulaCar.SKM_ApexFormulaCar"));
+
+	FActorSpawnParameters VehicleSpawnParams;
+	VehicleSpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+	FActorSpawnParameters ControllerSpawnParams;
+	ControllerSpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	for (int32 i = 0; i < AIOpponentCount; ++i)
+	{
+		const FTransform GridTransform = TrackManager->GetGridSpawnTransform(NextGridSlotIndex++);
+		AApexFormulaVehicle* AIVehicle = World->SpawnActor<AApexFormulaVehicle>(
+			ResolvedVehicleClass,
+			GridTransform.GetLocation(),
+			GridTransform.GetRotation().Rotator(),
+			VehicleSpawnParams);
+
+		if (!AIVehicle)
+		{
+			continue;
+		}
+
+		if (USkeletalMeshComponent* MeshComp = AIVehicle->GetMesh())
+		{
+			if (MeshComp->GetSkinnedAsset() == nullptr && FallbackMesh)
+			{
+				MeshComp->SetSkeletalMesh(FallbackMesh);
+				if (UApexVehicleMovementComponent* Movement = AIVehicle->GetApexMovement())
+				{
+					Movement->RecreatePhysicsState();
+				}
+			}
+		}
+
+		if (UApexLapTimingComponent* TimingComp = AIVehicle->GetLapTimingComponent())
+		{
+			TimingComp->ConfigureCheckpoints(TrackManager->GetTotalCheckpoints());
+		}
+
+		AApexAIController* AIController = World->SpawnActor<AApexAIController>(
+			ResolvedAIControllerClass,
+			GridTransform.GetLocation(),
+			GridTransform.GetRotation().Rotator(),
+			ControllerSpawnParams);
+
+		if (AIController)
+		{
+			AIController->SetAIDriverName(GetAIDriverDisplayName(i));
+			AIController->SetDifficulty(AIDifficulty);
+			AIController->Possess(AIVehicle);
+		}
+	}
+
+	bAISpawnedForSession = true;
+}
+
 void AApexGameModeBase::StartRaceCountdown()
 {
 	CountdownElapsedSeconds = 0.0f;
@@ -149,12 +300,7 @@ void AApexGameModeBase::RestartCurrentRace()
 	for (TActorIterator<APawn> It(World); It; ++It)
 	{
 		APawn* Pawn = *It;
-		if (!Pawn)
-		{
-			continue;
-		}
-
-		if (!Pawn->FindComponentByClass<UApexLapTimingComponent>())
+		if (!Pawn || !Pawn->FindComponentByClass<UApexLapTimingComponent>())
 		{
 			continue;
 		}
@@ -183,6 +329,11 @@ void AApexGameModeBase::RestartCurrentRace()
 				MeshComp->SetPhysicsLinearVelocity(FVector::ZeroVector);
 				MeshComp->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
 			}
+		}
+
+		if (AApexAIController* AIController = Cast<AApexAIController>(Pawn->GetController()))
+		{
+			AIController->ResetAIState();
 		}
 
 		if (UApexLapTimingComponent* TimingComp = Pawn->FindComponentByClass<UApexLapTimingComponent>())
@@ -274,6 +425,8 @@ void AApexGameModeBase::EvaluateRaceProgress(double WorldTimeSeconds)
 
 	TArray<FApexDriverStanding> UnsortedStandings;
 	int32 FinishedDrivers = 0;
+	int32 HumanDrivers = 0;
+	int32 FinishedHumanDrivers = 0;
 	double MaxSpeedMS = 30.0;
 
 	for (TActorIterator<APawn> It(World); It; ++It)
@@ -292,6 +445,11 @@ void AApexGameModeBase::EvaluateRaceProgress(double WorldTimeSeconds)
 
 		AApexPlayerState* ApexPS = Pawn->GetPlayerState<AApexPlayerState>();
 		UApexTrackLimitsComponent* LimitsComp = Pawn->FindComponentByClass<UApexTrackLimitsComponent>();
+		const bool bIsHuman = Pawn->GetController() && Pawn->GetController()->IsPlayerController();
+		if (bIsHuman)
+		{
+			++HumanDrivers;
+		}
 
 		const int32 CompletedLaps = TimingComp->GetCompletedLapsCount();
 		const int32 CurrentLap = TimingComp->GetCurrentLap();
@@ -330,6 +488,10 @@ void AApexGameModeBase::EvaluateRaceProgress(double WorldTimeSeconds)
 		if (bDriverFinished)
 		{
 			++FinishedDrivers;
+			if (bIsHuman)
+			{
+				++FinishedHumanDrivers;
+			}
 		}
 
 		// Compute monotonic spline progress across the closed-loop finish seam
@@ -337,7 +499,6 @@ void AApexGameModeBase::EvaluateRaceProgress(double WorldTimeSeconds)
 		double ProgressScore = 0.0;
 		if (CurrentLap == 0)
 		{
-			// On the starting grid behind finish line (Distance wraps just below TrackLength)
 			const double GridSignedDist = (RawDistanceCm > TrackLengthCm * 0.5)
 				? (RawDistanceCm - TrackLengthCm)
 				: RawDistanceCm;
@@ -383,7 +544,6 @@ void AApexGameModeBase::EvaluateRaceProgress(double WorldTimeSeconds)
 		UnsortedStandings.Add(Entry);
 	}
 
-	// Sort: finished vehicles first (lowest EffectiveRaceTimeSeconds wins), then active racers by TrackProgressScore descending
 	UnsortedStandings.Sort([](const FApexDriverStanding& A, const FApexDriverStanding& B)
 	{
 		if (A.bFinished != B.bFinished)
@@ -433,9 +593,9 @@ void AApexGameModeBase::EvaluateRaceProgress(double WorldTimeSeconds)
 
 	GS->SetStandings(UnsortedStandings);
 
-	if (GS->GetRacePhase() == EApexRacePhase::Racing &&
-		UnsortedStandings.Num() > 0 &&
-		FinishedDrivers == UnsortedStandings.Num())
+	const bool bAllHumansFinished = (HumanDrivers > 0) && (FinishedHumanDrivers == HumanDrivers);
+	const bool bAllDriversFinished = (UnsortedStandings.Num() > 0) && (FinishedDrivers == UnsortedStandings.Num());
+	if (GS->GetRacePhase() == EApexRacePhase::Racing && (bAllHumansFinished || bAllDriversFinished))
 	{
 		GS->SetRaceTiming(RaceStartWorldTimeSeconds, RaceElapsed);
 		GS->SetRacePhase(EApexRacePhase::Finished);

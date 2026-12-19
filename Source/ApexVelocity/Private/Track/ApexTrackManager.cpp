@@ -1,4 +1,5 @@
 #include "Track/ApexTrackManager.h"
+#include "AI/ApexRacingLineSolver.h"
 #include "ApexVelocity.h"
 #include "Components/SplineComponent.h"
 #include "Engine/World.h"
@@ -41,6 +42,12 @@ void AApexTrackManager::InitializeCircuit()
 	{
 		return A.GetTrackDistanceCm() < B.GetTrackDistanceCm();
 	});
+
+	if (!RacingLineSolver)
+	{
+		RacingLineSolver = NewObject<UApexRacingLineSolver>(this, TEXT("RacingLineSolver"));
+	}
+	RacingLineSolver->BuildFromTrackSpline(TrackSpline);
 
 	ConfigureVehicleTimingComponents();
 	bIsInitialized = true;

@@ -20,7 +20,8 @@ public class ApexVelocity : ModuleRules
 			"Niagara",
 			"NetCore",
 			"UMG",
-			"ProceduralMeshComponent"
+			"ProceduralMeshComponent",
+			"AIModule"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]

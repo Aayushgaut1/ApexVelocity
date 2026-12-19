@@ -46,10 +46,11 @@ bool FApexRacingSystemLifecycleTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// Verify URL option parsing (?Laps=2) via InitGame before BeginPlay
+	// Verify URL option parsing (?Laps=2?AI=0) via InitGame before BeginPlay
 	FString InitError;
-	GM->InitGame(TEXT("/Game/ApexVelocity/Maps/L_TestCircuit"), TEXT("?Laps=2"), InitError);
+	GM->InitGame(TEXT("/Game/ApexVelocity/Maps/L_TestCircuit"), TEXT("?Laps=2?AI=0"), InitError);
 	TestEqual(TEXT("URL ?Laps=2 configured TotalRaceLaps == 2"), GM->GetTotalRaceLaps(), 2);
+	TestEqual(TEXT("URL ?AI=0 configured AIOpponentCount == 0"), GM->GetAIOpponentCount(), 0);
 
 	// Spawn TrackSpline and TrackManager before BeginPlay
 	AApexTrackSpline* TrackSpline = TestWorld->SpawnActor<AApexTrackSpline>(FVector::ZeroVector, FRotator::ZeroRotator);

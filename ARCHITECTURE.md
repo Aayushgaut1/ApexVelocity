@@ -108,7 +108,21 @@ Source/
 
 ---
 
-## 8. Physics, Rendering & Scalability Decisions
+## 8. AI Opponents & Racecraft Architecture (Phase 6)
+
+- **`ApexAITypes.h`** (`AI/ApexAITypes.h`):
+  - Defines `EApexAIDifficulty` (`Rookie`, `Amateur`, `Pro`, `Champion`, `Legend`), `EApexAIBehaviorState` (`RacingLine`, `Overtaking`, `Defending`, `Recovering`), `FApexAIDifficultyConfig::ForDifficulty()`, `FApexRacingLineNode`, and `FApexAIDrivingCommand`.
+- **`UApexRacingLineSolver`** (`AI/ApexRacingLineSolver.h/.cpp`):
+  - Precomputes closed-loop racing line nodes (`BuildFromTrackSpline`) cached on `AApexTrackManager::GetRacingLineSolver()`. Evaluates signed curvature, applies 4-pass circular smoothing for out-in-out apex lateral offsets bounded safely inside barriers (`MaxUsableHalfWidthCm`), solves grip-limited corner speeds (`2.55G` lateral budget), and runs forward acceleration (`1.05G`) + 2-pass backward braking (`2.35G`) wraparound passes to generate continuous braking zones.
+- **`AApexAIController`** (`AI/ApexAIController.h/.cpp`):
+  - Sets `bWantsPlayerState = true` so every AI driver gets a replicated `AApexPlayerState` participating seamlessly in `AApexGameStateBase::Standings`, steward track-limit alerts, and post-race results.
+  - Executes speed-reactive look-ahead pure-pursuit steering (`7.5..34 m`), braking horizon speed anticipation + trail-braking pressure tapering under steering lock, straight-line DRS activation, wheel-to-wheel side-by-side spatial separation, overtaking gap selection + headway speed matching, inside-line defending against closing chasers, and automatic centerline recovery if wedged (`< 8 km/h` for `2.75s`).
+- **Grid Integration (`AApexGameModeBase`):**
+  - Spawns `AIOpponentCount` AI Formula drivers (`?AI=N`, `SetAIOpponentCount`, `SetAIDifficulty`) onto staggered grid slots behind/beside players, synchronizes countdown launch locks, and completes the session cleanly once all human drivers cross the finish line (or all AI drivers in headless AI-only runs).
+
+---
+
+## 9. Physics, Rendering & Scalability Decisions
 
 1. **Deterministic High-Speed Physics:** Async physics substepping (`MaxSubstepDeltaTime = 0.008333s`, `MaxSubsteps = 6`) in `Config/DefaultEngine.ini` prevents tire/suspension integration instability at 300+ km/h Formula speeds.
 2. **Rendering Pipeline:** DX12 + SM6 with Nanite, Virtual Shadow Maps, Software Lumen, and TSR tuned for 8 GB VRAM GPUs (`r.Streaming.PoolSize = 3072`, `r.Lumen.HardwareRayTracing = False`).

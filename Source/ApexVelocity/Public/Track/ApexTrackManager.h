@@ -6,6 +6,7 @@
 
 class AApexCheckpoint;
 class AApexTrackSpline;
+class UApexRacingLineSolver;
 
 /**
  * Coordinates the active circuit spline, ordered sector checkpoints, finish line,
@@ -36,6 +37,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|Track")
 	const TArray<AApexCheckpoint*>& GetCheckpoints() const { return Checkpoints; }
 
+	UFUNCTION(BlueprintPure, Category = "Apex|AI")
+	UApexRacingLineSolver* GetRacingLineSolver() const { return RacingLineSolver; }
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -61,4 +65,7 @@ private:
 	void ConfigureVehicleTimingComponents();
 
 	bool bIsInitialized = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UApexRacingLineSolver> RacingLineSolver;
 };

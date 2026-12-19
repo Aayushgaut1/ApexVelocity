@@ -2,16 +2,18 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "AI/ApexAITypes.h"
 #include "Racing/ApexRaceTypes.h"
 #include "ApexGameModeBase.generated.h"
 
+class AApexAIController;
 class AApexFormulaVehicle;
 class AApexTrackManager;
 
 /**
  * Authoritative game mode for Apex Velocity sessions.
- * Drives starting grid spawns, lights-out race countdown, live standings,
- * configurable lap counts, finish classification, and race restarts.
+ * Drives starting grid spawns (player + AI opponents), lights-out countdown,
+ * live standings, configurable lap counts, finish classification, and race restarts.
  */
 UCLASS(Blueprintable)
 class APEXVELOCITY_API AApexGameModeBase : public AGameModeBase
@@ -33,6 +35,20 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|Race")
 	int32 GetTotalRaceLaps() const { return TotalRaceLaps; }
 
+	/** Configures number of AI Formula opponents to spawn on the grid. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|AI")
+	void SetAIOpponentCount(int32 NewAICount);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|AI")
+	int32 GetAIOpponentCount() const { return AIOpponentCount; }
+
+	/** Configures skill tier applied to spawned AI opponents. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|AI")
+	void SetAIDifficulty(EApexAIDifficulty NewDifficulty);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|AI")
+	EApexAIDifficulty GetAIDifficulty() const { return AIDifficulty; }
+
 	/** Begins the 5-light Formula start countdown sequence and locks vehicles on the grid. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Race")
 	void StartRaceCountdown();
@@ -48,10 +64,28 @@ public:
 	/** Manually evaluates race standings and finish conditions (useful in fixed-step tests). */
 	void EvaluateRaceProgress(double WorldTimeSeconds);
 
+	/** Spawns configured AI opponents onto staggered grid slots behind/beside players. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|AI")
+	void SpawnAIOpponents();
+
 protected:
 	/** Configured race distance in laps (overridable via ?Laps=N map option). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Race", meta = (ClampMin = "1"))
 	int32 TotalRaceLaps = 3;
+
+	/** Number of AI opponent drivers spawned when a circuit is active (overridable via ?AI=N). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|AI", meta = (ClampMin = "0", ClampMax = "19"))
+	int32 AIOpponentCount = 3;
+
+	/** Default difficulty tier for spawned AI opponents. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|AI")
+	EApexAIDifficulty AIDifficulty = EApexAIDifficulty::Pro;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|AI")
+	TSubclassOf<AApexAIController> AIControllerClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|AI")
+	TSubclassOf<AApexFormulaVehicle> AIVehicleClass;
 
 	/** Automatically begin the start lights countdown when StartPlay runs. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Race")
@@ -80,5 +114,6 @@ private:
 	int32 NextGridSlotIndex = 0;
 	float CountdownElapsedSeconds = 0.0f;
 	double RaceStartWorldTimeSeconds = 0.0;
+	bool bAISpawnedForSession = false;
 	TMap<TWeakObjectPtr<APawn>, FNonPlayerFinishRecord> NonPlayerFinishRecords;
 };
