@@ -67,6 +67,12 @@ public:
 	int32 GetCompletedLapsCount() const { return CompletedLaps.Num(); }
 
 	UFUNCTION(BlueprintPure, Category = "Apex|Timing")
+	int32 GetTotalCheckpoints() const { return TotalCheckpoints; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Timing")
+	bool IsCurrentLapValid() const { return bCurrentLapValid; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Timing")
 	int32 GetNextExpectedCheckpoint() const { return NextExpectedCheckpoint; }
 
 	UFUNCTION(BlueprintPure, Category = "Apex|Timing")

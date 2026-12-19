@@ -92,7 +92,23 @@ Source/
 
 ---
 
-## 7. Physics, Rendering & Scalability Decisions
+## 7. Racing System & UMG HUD Architecture (Phase 5)
+
+- **`ApexRaceTypes.h`** (`Racing/ApexRaceTypes.h`):
+  - Defines `EApexRacePhase` (`WaitingToStart`, `Countdown`, `Racing`, `Finished`), `EApexPenaltyType` (`None`, `Warning`, `LapInvalidation`, `TimePenalty`), `FApexPenaltyRecord`, and `FApexDriverStanding`.
+- **`AApexGameModeBase` & Launch Lock** (`Core/ApexGameModeBase.h/.cpp`, `Vehicle/ApexVehicleMovementComponent.h/.cpp`):
+  - Server-authoritative race controller parsing `?Laps=N` in `InitGame`, driving the 5-light red start gantry countdown (`CountdownLightIntervalSeconds`, `LightsOutHoldDelaySeconds`), locking Chaos wheel/throttle launch via `UApexVehicleMovementComponent::SetRaceStartLocked(true)` until Lights Out, computing monotonic closed-loop progress across the finish seam, updating live gaps/intervals, classifying finishers by `EffectiveRaceTimeSeconds` (`TotalRaceTimeSeconds + PenaltySeconds`), and supporting in-place `RestartCurrentRace()`.
+- **`AApexGameStateBase` & `AApexPlayerState`** (`Core/ApexGameStateBase.h/.cpp`, `Core/ApexPlayerState.h/.cpp`):
+  - Replicate `RacePhase`, `CountdownLightsLit`, `bLightsOut`, `TotalRaceLaps`, `RaceElapsedTimeSeconds`, `Standings`, `RacePosition`, `CompletedLaps`, `bCurrentLapValid`, `TrackLimitWarnings`, `TotalPenaltySeconds`, `EffectiveFinishTimeSeconds`, and `PenaltyHistory` with `OnRep_*` delegates (`OnRacePhaseChanged`, `OnCountdownLightsChanged`, `OnStandingsUpdated`, `OnStewardAlert`).
+- **`UApexTrackLimitsComponent`** (`Racing/ApexTrackLimitsComponent.h/.cpp`):
+  - Attached to `AApexFormulaVehicle`; monitors lateral position against `AApexTrackSpline::IsWithinTrackLimits` above `MinimumSpeedKMH` (`20 km/h`) with re-entry debouncing (`ReentryRearmSeconds = 0.25s`), invalidates active laps immediately via `UApexLapTimingComponent::InvalidateCurrentLap()`, grants `MaxFreeWarnings = 3`, and adds `+5.0s` penalties beyond free warnings.
+- **UMG Broadcast UI & Controller Integration** (`UI/ApexRaceHUDWidget.h/.cpp`, `UI/ApexRaceResultsWidget.h/.cpp`, `Core/ApexPlayerController.h/.cpp`):
+  - `UApexRaceHUDWidget` constructs a 5-pod start gantry, top-left position/lap/timing/standings panel, steward alert toast banner, and bottom-right digital gear/speed/RPM/pedal/DRS/G-force cluster in pure C++ `RebuildWidget()` so it works cleanly without Blueprint asset dependencies.
+  - `UApexRaceResultsWidget` opens automatically on `EApexRacePhase::Finished`, builds sorted classification rows (`POS`, `DRIVER`, `LAPS`, `BEST LAP`, `PENALTY`, `TOTAL TIME`, `GAP`), and provides `RESTART RACE` and `HIDE OVERLAY` actions.
+
+---
+
+## 8. Physics, Rendering & Scalability Decisions
 
 1. **Deterministic High-Speed Physics:** Async physics substepping (`MaxSubstepDeltaTime = 0.008333s`, `MaxSubsteps = 6`) in `Config/DefaultEngine.ini` prevents tire/suspension integration instability at 300+ km/h Formula speeds.
 2. **Rendering Pipeline:** DX12 + SM6 with Nanite, Virtual Shadow Maps, Software Lumen, and TSR tuned for 8 GB VRAM GPUs (`r.Streaming.PoolSize = 3072`, `r.Lumen.HardwareRayTracing = False`).

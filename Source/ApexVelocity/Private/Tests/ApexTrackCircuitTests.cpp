@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Core/ApexGameModeBase.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Tests/AutomationCommon.h"
@@ -27,6 +28,10 @@ bool FApexTrackCircuitAndLapTimingTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("BeginPlayInTestWorld"), WorldWrapper.BeginPlayInTestWorld());
+	if (AApexGameModeBase* GM = TestWorld->GetAuthGameMode<AApexGameModeBase>())
+	{
+		GM->ForceLightsOut();
+	}
 
 	// 1. Spawn closed-loop track spline & verify geometry, grid, and track limits
 	AApexTrackSpline* TrackSpline = TestWorld->SpawnActor<AApexTrackSpline>(FVector::ZeroVector, FRotator::ZeroRotator);

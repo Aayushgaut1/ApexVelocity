@@ -129,8 +129,31 @@ bool UApexVehicleMovementComponent::CanCreateVehicle() const
 	return Super::CanCreateVehicle();
 }
 
+void UApexVehicleMovementComponent::SetRaceStartLocked(bool bLocked)
+{
+	if (bRaceStartLocked == bLocked)
+	{
+		return;
+	}
+
+	bRaceStartLocked = bLocked;
+	if (!bRaceStartLocked)
+	{
+		SetHandbrakeInput(false);
+		SetBrakeInput(0.0f);
+	}
+}
+
 void UApexVehicleMovementComponent::PreTickGT(float DeltaTime)
 {
+	if (bRaceStartLocked)
+	{
+		SetThrottleInput(0.0f);
+		SetBrakeInput(1.0f);
+		SetHandbrakeInput(true);
+		SetDRSEnabled(false);
+	}
+
 	Super::PreTickGT(DeltaTime);
 
 	if (bDRSEnabled)

@@ -99,6 +99,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Apex|Transmission")
 	void SetAutomaticShiftingEnabled(bool bEnable);
 
+	/** Locks or unlocks vehicle launch inputs during pre-race grid countdown. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Racing")
+	void SetRaceStartLocked(bool bLocked);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Racing")
+	bool IsRaceStartLocked() const { return bRaceStartLocked; }
+
 	UFUNCTION(BlueprintPure, Category = "Apex|Telemetry")
 	float GetSpeedKMH() const;
 
@@ -141,4 +148,5 @@ private:
 	void ApplyCurrentAeroCoefficients();
 
 	bool bDRSEnabled = false;
+	bool bRaceStartLocked = false;
 };

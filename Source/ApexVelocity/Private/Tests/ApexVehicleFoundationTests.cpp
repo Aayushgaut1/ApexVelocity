@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Core/ApexGameModeBase.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -176,6 +177,10 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("BeginPlayInTestWorld"), WorldWrapper.BeginPlayInTestWorld());
+	if (AApexGameModeBase* GM = TestWorld->GetAuthGameMode<AApexGameModeBase>())
+	{
+		GM->ForceLightsOut();
+	}
 
 	UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	AStaticMeshActor* FloorActor = TestWorld->SpawnActor<AStaticMeshActor>(FVector(0.0f, 0.0f, -50.0f), FRotator::ZeroRotator);

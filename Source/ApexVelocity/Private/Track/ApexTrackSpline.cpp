@@ -77,6 +77,7 @@ AApexTrackSpline::AApexTrackSpline()
 	TrackSpline = CreateDefaultSubobject<USplineComponent>(TEXT("TrackSpline"));
 	RootComponent = TrackSpline;
 	TrackSpline->SetClosedLoop(true);
+	TrackSpline->SetMobility(EComponentMobility::Static);
 
 	TrackMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TrackMesh"));
 	TrackMesh->SetupAttachment(TrackSpline);

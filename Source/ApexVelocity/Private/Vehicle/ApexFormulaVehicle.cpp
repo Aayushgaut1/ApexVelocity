@@ -2,6 +2,7 @@
 #include "Vehicle/ApexVehicleMovementComponent.h"
 #include "Vehicle/ApexFormulaWheel.h"
 #include "EngineUtils.h"
+#include "Racing/ApexTrackLimitsComponent.h"
 #include "Track/ApexLapTimingComponent.h"
 #include "Track/ApexTrackManager.h"
 #include "Camera/CameraComponent.h"
@@ -39,6 +40,7 @@ AApexFormulaVehicle::AApexFormulaVehicle(const FObjectInitializer& ObjectInitial
 	}
 
 	LapTimingComponent = CreateDefaultSubobject<UApexLapTimingComponent>(TEXT("LapTimingComponent"));
+	TrackLimitsComponent = CreateDefaultSubobject<UApexTrackLimitsComponent>(TEXT("TrackLimitsComponent"));
 
 	ConfigureDefaultWheels();
 	SetupCameraRig();

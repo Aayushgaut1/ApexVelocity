@@ -31,7 +31,12 @@ void UApexLapTimingComponent::ResetTiming()
 
 void UApexLapTimingComponent::InvalidateCurrentLap()
 {
+	if (!bCurrentLapValid)
+	{
+		return;
+	}
 	bCurrentLapValid = false;
+	SyncOwnerPlayerState();
 }
 
 bool UApexLapTimingComponent::NotifyCheckpointCrossed(int32 CheckpointIndex, bool bIsFinishLine)
@@ -150,6 +155,6 @@ void UApexLapTimingComponent::SyncOwnerPlayerState()
 
 	if (AApexPlayerState* ApexPS = OwnerPawn->GetPlayerState<AApexPlayerState>())
 	{
-		ApexPS->UpdateLapTimingSummary(CurrentLap, LastLapTimeSeconds, BestLapTimeSeconds, NextExpectedCheckpoint);
+		ApexPS->UpdateLapTimingSummary(CurrentLap, CompletedLaps.Num(), LastLapTimeSeconds, BestLapTimeSeconds, NextExpectedCheckpoint, bCurrentLapValid);
 	}
 }

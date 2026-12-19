@@ -39,12 +39,12 @@
 - [x] Lap counter, sector splits, anti-shortcut validation, millisecond timing, and `AApexPlayerState` sync (`UApexLapTimingComponent`)
 - [ ] Pit lane entry/exit triggers & pit speed limiter (deferred to Phase 9 Pit Stops expansion)
 
-## Phase 5 — Racing System
-- [ ] Lights-out race countdown sequence
-- [ ] Live race positions & interval timing
-- [ ] Telemetry & race HUD (UMG)
-- [ ] Track limits detection & time/grid penalties
-- [ ] Configurable lap counts & post-race results screen
+## Phase 5 — Racing System (Completed)
+- [x] Lights-out race countdown sequence (`AApexGameModeBase` 5-pod countdown + `UApexVehicleMovementComponent::SetRaceStartLocked`)
+- [x] Live race positions & interval timing (`FApexDriverStanding` sorted progress, gap to leader, interval ahead, `AApexGameStateBase::Standings`)
+- [x] Telemetry & race HUD (`UApexRaceHUDWidget` + `AApexPlayerController` viewport & steward toast integration)
+- [x] Track limits detection & time/grid penalties (`UApexTrackLimitsComponent` warnings, lap invalidation, `+5.0s` penalty escalation, effective-time classification)
+- [x] Configurable lap counts & post-race results screen (`TotalRaceLaps`, `?Laps=N` URL option, `UApexRaceResultsWidget` + `RestartCurrentRace()`)
 
 ## Phase 6 — AI Opponents
 - [ ] Spline-based optimal racing line & braking zone solver

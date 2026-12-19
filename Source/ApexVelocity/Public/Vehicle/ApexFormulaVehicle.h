@@ -6,6 +6,7 @@
 #include "ApexFormulaVehicle.generated.h"
 
 class UApexLapTimingComponent;
+class UApexTrackLimitsComponent;
 class UApexVehicleMovementComponent;
 class UCameraComponent;
 class USpringArmComponent;
@@ -49,6 +50,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|Timing")
 	UApexLapTimingComponent* GetLapTimingComponent() const { return LapTimingComponent; }
 
+	/** Returns the track limits steward component attached to this vehicle. */
+	UFUNCTION(BlueprintPure, Category = "Apex|TrackLimits")
+	UApexTrackLimitsComponent* GetTrackLimitsComponent() const { return TrackLimitsComponent; }
+
 	/** Switches to the next camera mode in EApexCameraMode order. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Camera")
 	void CycleCameraMode();
@@ -69,6 +74,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Timing")
 	TObjectPtr<UApexLapTimingComponent> LapTimingComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|TrackLimits")
+	TObjectPtr<UApexTrackLimitsComponent> TrackLimitsComponent;
 
 	// --- Camera Components ---
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Camera")
