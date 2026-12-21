@@ -82,6 +82,7 @@ void UApexRaceHUDWidget::BuildWidgetTree()
 	}
 
 	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HUDRootCanvas"));
+	RootCanvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	WidgetTree->RootWidget = RootCanvas;
 
 	const FLinearColor CarbonBg(0.03f, 0.04f, 0.06f, 0.84f);

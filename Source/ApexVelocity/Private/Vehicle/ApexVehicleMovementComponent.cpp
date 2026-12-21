@@ -53,22 +53,22 @@ void UApexVehicleMovementComponent::ConfigureFormulaPowertrain()
 	// High-revving Formula V6 Hybrid torque profile (4,000 - 15,000 RPM)
 	EngineSetup.EngineIdleRPM = 4000.0f;
 	EngineSetup.MaxRPM = 15000.0f;
-	EngineSetup.MaxTorque = 680.0f;
-	EngineSetup.EngineBrakeEffect = 0.25f;
-	EngineSetup.EngineRevUpMOI = 1.2f;
-	EngineSetup.EngineRevDownRate = 3500.0f;
+	EngineSetup.MaxTorque = 1150.0f;
+	EngineSetup.EngineBrakeEffect = 0.22f;
+	EngineSetup.EngineRevUpMOI = 1.1f;
+	EngineSetup.EngineRevDownRate = 3800.0f;
 
 	if (FRichCurve* TorqueCurve = EngineSetup.TorqueCurve.GetRichCurve())
 	{
 		TorqueCurve->Reset();
-		// Includes low-RPM hybrid MGU-K torque fill for crisp standing-start launches
-		TorqueCurve->AddKey(0.0f, 0.55f);
-		TorqueCurve->AddKey(4000.0f, 0.78f);
-		TorqueCurve->AddKey(7500.0f, 0.92f);
+		// Smooth Formula torque curve for explosive launch without premature rev-limiter bounce
+		TorqueCurve->AddKey(0.0f, 0.72f);
+		TorqueCurve->AddKey(4000.0f, 0.90f);
+		TorqueCurve->AddKey(7500.0f, 0.98f);
 		TorqueCurve->AddKey(10500.0f, 1.00f);
-		TorqueCurve->AddKey(13000.0f, 0.98f);
-		TorqueCurve->AddKey(14500.0f, 0.88f);
-		TorqueCurve->AddKey(15000.0f, 0.72f);
+		TorqueCurve->AddKey(13500.0f, 0.98f);
+		TorqueCurve->AddKey(14600.0f, 0.90f);
+		TorqueCurve->AddKey(15000.0f, 0.78f);
 	}
 
 	// Rear-wheel drive differential
@@ -78,32 +78,32 @@ void UApexVehicleMovementComponent::ConfigureFormulaPowertrain()
 	// 8-speed seamless-shift sequential transmission (Automatic by default, manual E/Q paddles always override)
 	TransmissionSetup.bUseAutomaticGears = true;
 	TransmissionSetup.bUseAutoReverse = true;
-	TransmissionSetup.FinalRatio = 3.45f;
-	TransmissionSetup.ForwardGearRatios = { 3.30f, 2.55f, 2.04f, 1.67f, 1.40f, 1.19f, 1.03f, 0.91f };
-	TransmissionSetup.ReverseGearRatios = { 3.20f };
-	TransmissionSetup.ChangeUpRPM = 13200.0f;
-	TransmissionSetup.ChangeDownRPM = 7800.0f;
-	TransmissionSetup.GearChangeTime = 0.04f;
+	TransmissionSetup.FinalRatio = 3.85f;
+	TransmissionSetup.ForwardGearRatios = { 3.95f, 3.05f, 2.42f, 1.98f, 1.65f, 1.40f, 1.20f, 1.04f };
+	TransmissionSetup.ReverseGearRatios = { 3.60f };
+	TransmissionSetup.ChangeUpRPM = 14000.0f;
+	TransmissionSetup.ChangeDownRPM = 7400.0f;
+	TransmissionSetup.GearChangeTime = 0.03f;
 	TransmissionSetup.TransmissionEfficiency = 0.95f;
 }
 
 void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
 {
 	SteeringSetup.SteeringType = ESteeringType::Ackermann;
-	SteeringSetup.AngleRatio = 0.78f;
+	SteeringSetup.AngleRatio = 0.72f;
 
 	if (FRichCurve* SteerCurve = SteeringSetup.SteeringCurve.GetRichCurve())
 	{
+		// Note: ChaosVehicles evaluates SteeringCurve vs speed in MPH
 		SteerCurve->Reset();
 		SteerCurve->AddKey(0.0f, 1.00f);
-		SteerCurve->AddKey(50.0f, 0.88f);
-		SteerCurve->AddKey(100.0f, 0.68f);
-		SteerCurve->AddKey(160.0f, 0.50f);
-		SteerCurve->AddKey(240.0f, 0.36f);
-		SteerCurve->AddKey(340.0f, 0.28f);
+		SteerCurve->AddKey(35.0f, 0.75f);
+		SteerCurve->AddKey(75.0f, 0.50f);
+		SteerCurve->AddKey(125.0f, 0.34f);
+		SteerCurve->AddKey(190.0f, 0.24f);
 	}
 
-	// Snappy simulator pedal/steering response
+	// Smooth, predictable keyboard & controller steering response
 	ThrottleInputRate.RiseRate = 10.0f;
 	ThrottleInputRate.FallRate = 14.0f;
 	ThrottleInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
@@ -112,8 +112,8 @@ void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
 	BrakeInputRate.FallRate = 16.0f;
 	BrakeInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	SteeringInputRate.RiseRate = 6.5f;
-	SteeringInputRate.FallRate = 10.5f;
+	SteeringInputRate.RiseRate = 3.2f;
+	SteeringInputRate.FallRate = 8.5f;
 	SteeringInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 }
 
@@ -244,7 +244,7 @@ void UApexVehicleMovementComponent::SetWeatherGripScale(float NewGripScale)
 	{
 		if (UChaosVehicleWheel* Wheel = Wheels[Index])
 		{
-			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 3.2f : 3.6f;
+			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 6.0f : 6.8f;
 			Wheel->FrictionForceMultiplier = BaseFriction * WeatherGripScale;
 		}
 	}

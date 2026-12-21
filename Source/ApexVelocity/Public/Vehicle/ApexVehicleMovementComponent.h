@@ -142,7 +142,7 @@ protected:
 
 	/** Combined total brake torque capacity per wheel pair before bias split (Nm). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Brakes", meta = (ClampMin = "500.0"))
-	float TotalAxleBrakeTorque = 7500.0f;
+	float TotalAxleBrakeTorque = 10000.0f;
 
 	/** Fraction of braking torque sent to the front axle [0.48 .. 0.64]. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Apex|Brakes", meta = (ClampMin = "0.48", ClampMax = "0.64"))

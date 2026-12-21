@@ -151,11 +151,13 @@ bool FApexTrackCircuitAndLapTimingTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("Completed laps == 3"), Timing->GetCompletedLapsCount(), 3);
 			TestTrue(TEXT("Best lap remains 62.655s after invalid lap"), FMath::IsNearlyEqual(Timing->GetBestLapTime(), 62.655, 0.001));
 
-			// 5. Verify Checkpoint overlap trigger integration in world
-			Timing->ResetTiming();
+			// 5. Verify Checkpoint overlap trigger integration in world (exit overlap before re-entering CP0)
 			if (TrackManager && TrackManager->GetCheckpoints().Num() > 0)
 			{
 				const FVector CP0Loc = TrackManager->GetCheckpoints()[0]->GetActorLocation();
+				Vehicle->SetActorLocation(CP0Loc + FVector(-2500.0f, 0.0f, 15.0f), false, nullptr, ETeleportType::TeleportPhysics);
+				WorldWrapper.TickTestWorld(1.0f / 60.0f);
+				Timing->ResetTiming();
 				Vehicle->SetActorLocation(CP0Loc, false, nullptr, ETeleportType::TeleportPhysics);
 				WorldWrapper.TickTestWorld(1.0f / 60.0f);
 				TestEqual(TEXT("Trigger overlap started Lap 1"), Timing->GetCurrentLap(), 1);

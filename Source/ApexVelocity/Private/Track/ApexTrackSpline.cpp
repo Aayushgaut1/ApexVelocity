@@ -199,12 +199,12 @@ void AApexTrackSpline::BuildTrackGeometry()
 		const float PrevV = P.DistanceCm / 500.0f;
 		const float CurV = C.DistanceCm / 500.0f;
 
-		// Section 0: Asphalt main racing surface (realistic dark charcoal tarmac)
+		// Section 0: Asphalt main racing surface (calibrated sRGB charcoal for Power 2.2 PBR conversion)
 		AsphaltBuf.AddQuadStrip(
 			P.Location - P.Right * HalfRoad, P.Location + P.Right * HalfRoad,
 			C.Location - C.Right * HalfRoad, C.Location + C.Right * HalfRoad,
 			AvgNormal, AvgForward, PrevV, CurV,
-			FColor(20, 22, 24), FColor(20, 22, 24));
+			FColor(74, 78, 84), FColor(74, 78, 84));
 
 		// Section 1: FIA white boundary stripes + alternating red/white rumble curbs
 		const FColor EdgeLineColor(232, 234, 238);
@@ -259,7 +259,7 @@ void AApexTrackSpline::BuildTrackGeometry()
 		// Section 2: Runoff aprons (left and right)
 		if (RunoffWidthCm > 0.0f)
 		{
-			const FColor RunoffColor(38, 42, 48);
+			const FColor RunoffColor(96, 102, 110);
 			RunoffBuf.AddQuadStrip(
 				P.Location - P.Right * BarrierDist, P.Location - P.Right * CurbOuter,
 				C.Location - C.Right * BarrierDist, C.Location - C.Right * CurbOuter,
@@ -273,7 +273,7 @@ void AApexTrackSpline::BuildTrackGeometry()
 
 		// Section 3: Left and right perimeter safety barriers (matte TechPro / Armco slate)
 		const FVector AvgLeftWallNormal = ((P.Right + C.Right) * 0.5f).GetSafeNormal();
-		const FColor BarrierColor = ((i % 4) == 0) ? FColor(165, 16, 20) : FColor(34, 40, 50);
+		const FColor BarrierColor = ((i % 4) == 0) ? FColor(210, 28, 32) : FColor(74, 84, 98);
 
 		// Left barrier faces +Right (inward toward track)
 		BarrierBuf.AddQuadStrip(

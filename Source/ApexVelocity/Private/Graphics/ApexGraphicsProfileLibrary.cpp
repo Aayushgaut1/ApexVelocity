@@ -58,7 +58,7 @@ void UApexGraphicsProfileLibrary::ApplyGraphicsQualityPreset(const UObject* Worl
 	{
 	case EApexGraphicsQualityPreset::Medium:
 		SetCVarInt(TEXT("r.Streaming.PoolSize"), 2560);
-		SetCVarFloat(TEXT("r.ScreenPercentage"), 80.0f);
+		SetCVarFloat(TEXT("r.ScreenPercentage"), 90.0f);
 		SetCVarInt(TEXT("sg.GlobalIlluminationQuality"), 2);
 		SetCVarInt(TEXT("sg.ReflectionQuality"), 2);
 		SetCVarInt(TEXT("sg.ShadowQuality"), 2);
@@ -68,7 +68,7 @@ void UApexGraphicsProfileLibrary::ApplyGraphicsQualityPreset(const UObject* Worl
 	case EApexGraphicsQualityPreset::High:
 	default:
 		SetCVarInt(TEXT("r.Streaming.PoolSize"), 3072);
-		SetCVarFloat(TEXT("r.ScreenPercentage"), 90.0f);
+		SetCVarFloat(TEXT("r.ScreenPercentage"), 100.0f);
 		SetCVarInt(TEXT("sg.GlobalIlluminationQuality"), 3);
 		SetCVarInt(TEXT("sg.ReflectionQuality"), 3);
 		SetCVarInt(TEXT("sg.ShadowQuality"), 3);

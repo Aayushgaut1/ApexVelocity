@@ -8,6 +8,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Graphics/ApexGraphicsProfileLibrary.h"
 #include "Graphics/ApexVehicleVisualsComponent.h"
 #include "Graphics/ApexWeatherManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -97,6 +98,7 @@ void AApexGameModeBase::InitGame(const FString& MapName, const FString& Options,
 
 void AApexGameModeBase::StartPlay()
 {
+	UApexGraphicsProfileLibrary::ApplyGraphicsQualityPreset(this, EApexGraphicsQualityPreset::High);
 	bVerificationScreenshotTaken = false;
 	PendingVerificationScreenshotPath.Reset();
 	FParse::Value(FCommandLine::Get(), TEXT("CaptureShot="), PendingVerificationScreenshotPath);

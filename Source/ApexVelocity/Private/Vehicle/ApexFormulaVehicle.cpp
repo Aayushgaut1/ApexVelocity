@@ -288,12 +288,15 @@ void AApexFormulaVehicle::SetupPlayerInputComponent(UInputComponent* PlayerInput
 
 	EnhancedInput->BindAction(ThrottleAction, ETriggerEvent::Triggered, this, &AApexFormulaVehicle::HandleThrottle);
 	EnhancedInput->BindAction(ThrottleAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleThrottle);
+	EnhancedInput->BindAction(ThrottleAction, ETriggerEvent::Canceled, this, &AApexFormulaVehicle::HandleThrottle);
 
 	EnhancedInput->BindAction(BrakeAction, ETriggerEvent::Triggered, this, &AApexFormulaVehicle::HandleBrake);
 	EnhancedInput->BindAction(BrakeAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleBrake);
+	EnhancedInput->BindAction(BrakeAction, ETriggerEvent::Canceled, this, &AApexFormulaVehicle::HandleBrake);
 
 	EnhancedInput->BindAction(SteerAction, ETriggerEvent::Triggered, this, &AApexFormulaVehicle::HandleSteer);
 	EnhancedInput->BindAction(SteerAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleSteer);
+	EnhancedInput->BindAction(SteerAction, ETriggerEvent::Canceled, this, &AApexFormulaVehicle::HandleSteer);
 
 	EnhancedInput->BindAction(HandbrakeAction, ETriggerEvent::Started, this, &AApexFormulaVehicle::HandleHandbrakePressed);
 	EnhancedInput->BindAction(HandbrakeAction, ETriggerEvent::Completed, this, &AApexFormulaVehicle::HandleHandbrakeReleased);

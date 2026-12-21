@@ -62,39 +62,42 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 	}
 
 	// Attach sculpted 24-segment Pirelli tire + metallic multi-spoke rim meshes to the 4 animated Chaos wheel bones
-	if (UStaticMesh* WheelMeshAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/ApexVelocity/Meshes/SM_ApexFormulaWheel.SM_ApexFormulaWheel")))
+	if (RootSkel->GetSkinnedAsset())
 	{
-		RootSkel->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-		RootSkel->SetRenderInMainPass(false);
+		if (UStaticMesh* WheelMeshAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/ApexVelocity/Meshes/SM_ApexFormulaWheel.SM_ApexFormulaWheel")))
+		{
+			RootSkel->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+			RootSkel->SetRenderInMainPass(false);
 
-		static const TCHAR* WheelBones[4] = { TEXT("Wheel_FL"), TEXT("Wheel_FR"), TEXT("Wheel_RL"), TEXT("Wheel_RR") };
-		const FVector WheelScales[4] =
-		{
-			FVector(1.0f, 1.0f, 1.0f),
-			FVector(1.0f, 1.0f, 1.0f),
-			FVector(1.04f, 1.32f, 1.04f),
-			FVector(1.04f, 1.32f, 1.04f)
-		};
-		const FRotator WheelRotations[4] =
-		{
-			FRotator(0.0f, 0.0f, 0.0f),
-			FRotator(0.0f, 180.0f, 0.0f),
-			FRotator(0.0f, 0.0f, 0.0f),
-			FRotator(0.0f, 180.0f, 0.0f)
-		};
+			static const TCHAR* WheelBones[4] = { TEXT("Wheel_FL"), TEXT("Wheel_FR"), TEXT("Wheel_RL"), TEXT("Wheel_RR") };
+			const FVector WheelScales[4] =
+			{
+				FVector(1.0f, 1.0f, 1.0f),
+				FVector(1.0f, 1.0f, 1.0f),
+				FVector(1.04f, 1.32f, 1.04f),
+				FVector(1.04f, 1.32f, 1.04f)
+			};
+			const FRotator WheelRotations[4] =
+			{
+				FRotator(0.0f, 0.0f, 0.0f),
+				FRotator(0.0f, 180.0f, 0.0f),
+				FRotator(0.0f, 0.0f, 0.0f),
+				FRotator(0.0f, 180.0f, 0.0f)
+			};
 
-		for (int32 i = 0; i < 4; ++i)
-		{
-			UStaticMeshComponent* WheelComp = NewObject<UStaticMeshComponent>(Vehicle, *FString::Printf(TEXT("FormulaWheelVisual_%d"), i));
-			WheelComp->SetupAttachment(RootSkel, FName(WheelBones[i]));
-			WheelComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			WheelComp->SetGenerateOverlapEvents(false);
-			WheelComp->SetRelativeLocation(FVector::ZeroVector);
-			WheelComp->SetRelativeRotation(WheelRotations[i]);
-			WheelComp->SetRelativeScale3D(WheelScales[i]);
-			WheelComp->SetStaticMesh(WheelMeshAsset);
-			WheelComp->RegisterComponent();
-			WheelVisualMeshes.Add(WheelComp);
+			for (int32 i = 0; i < 4; ++i)
+			{
+				UStaticMeshComponent* WheelComp = NewObject<UStaticMeshComponent>(Vehicle, *FString::Printf(TEXT("FormulaWheelVisual_%d"), i));
+				WheelComp->SetupAttachment(RootSkel, FName(WheelBones[i]));
+				WheelComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				WheelComp->SetGenerateOverlapEvents(false);
+				WheelComp->SetRelativeLocation(FVector::ZeroVector);
+				WheelComp->SetRelativeRotation(WheelRotations[i]);
+				WheelComp->SetRelativeScale3D(WheelScales[i]);
+				WheelComp->SetStaticMesh(WheelMeshAsset);
+				WheelComp->RegisterComponent();
+				WheelVisualMeshes.Add(WheelComp);
+			}
 		}
 	}
 

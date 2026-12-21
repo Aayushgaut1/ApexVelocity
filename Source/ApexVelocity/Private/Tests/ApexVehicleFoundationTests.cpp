@@ -240,13 +240,24 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 		AddInfo(FString::Printf(TEXT("After 2.0s full throttle: ForwardX=%.1f cm, Speed=%.1f km/h, RPM=%.0f, Gear=%d"),
 			ForwardX, SpeedKMH, RPM, Movement->GetCurrentGear()));
 
-		TestTrue(TEXT("Vehicle accelerated forward (> 200 cm in 2s)"), ForwardX > 200.0f);
-		TestTrue(TEXT("Vehicle reached > 40 km/h"), SpeedKMH > 40.0f);
+		TestTrue(TEXT("Vehicle accelerated strongly (> 1500 cm in 2s)"), ForwardX > 1500.0f);
+		TestTrue(TEXT("Vehicle reached > 72 km/h"), SpeedKMH > 72.0f);
 		TestTrue(TEXT("Engine RPM spun above idle"), RPM > 4000.0f);
 
-		// Test steering response (+0.5 right steer for 0.5s)
-		const float YawBeforeSteer = Vehicle->GetActorRotation().Yaw;
+		// Test left steering response (-0.5 left steer for 0.5s)
+		const float YawBeforeLeft = Vehicle->GetActorRotation().Yaw;
 		for (int32 Step = 0; Step < 30; ++Step)
+		{
+			Movement->SetThrottleInput(0.5f);
+			Movement->SetSteeringInput(-0.5f);
+			WorldWrapper.TickTestWorld(FixedDt);
+		}
+		const float YawAfterLeft = Vehicle->GetActorRotation().Yaw;
+		TestTrue(TEXT("Vehicle turned left under negative steering input"), YawAfterLeft < YawBeforeLeft - 1.0f);
+
+		// Test right steering response (+0.5 right steer for 0.75s)
+		const float YawBeforeSteer = Vehicle->GetActorRotation().Yaw;
+		for (int32 Step = 0; Step < 45; ++Step)
 		{
 			Movement->SetThrottleInput(0.5f);
 			Movement->SetSteeringInput(0.5f);
