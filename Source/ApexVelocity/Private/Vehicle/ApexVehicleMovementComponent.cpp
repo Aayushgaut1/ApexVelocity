@@ -232,6 +232,19 @@ void UApexVehicleMovementComponent::SetAllWheelsTractionControlEnabled(bool bEna
 	}
 }
 
+void UApexVehicleMovementComponent::SetWeatherGripScale(float NewGripScale)
+{
+	WeatherGripScale = FMath::Clamp(NewGripScale, 0.70f, 1.05f);
+	for (int32 Index = 0; Index < Wheels.Num(); ++Index)
+	{
+		if (UChaosVehicleWheel* Wheel = Wheels[Index])
+		{
+			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 3.2f : 3.6f;
+			Wheel->FrictionForceMultiplier = BaseFriction * WeatherGripScale;
+		}
+	}
+}
+
 void UApexVehicleMovementComponent::SetAutomaticShiftingEnabled(bool bEnable)
 {
 	SetUseAutomaticGears(bEnable);

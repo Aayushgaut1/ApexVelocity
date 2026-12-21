@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "AI/ApexAITypes.h"
+#include "Graphics/ApexGraphicsTypes.h"
 #include "Racing/ApexRaceTypes.h"
 #include "ApexGameModeBase.generated.h"
 
@@ -80,6 +81,10 @@ protected:
 	/** Default difficulty tier for spawned AI opponents. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|AI")
 	EApexAIDifficulty AIDifficulty = EApexAIDifficulty::Pro;
+
+	/** Initial weather preset (overridable via ?Weather=Clear|Overcast|LightRain|HeavyRain). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Weather")
+	EApexWeatherCondition InitialWeatherCondition = EApexWeatherCondition::Clear;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|AI")
 	TSubclassOf<AApexAIController> AIControllerClass;

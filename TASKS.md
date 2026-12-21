@@ -52,11 +52,11 @@
 - [x] Overtaking, defending, and spatial awareness avoidance (`EvaluateTrafficAndRacecraft`)
 - [x] Configurable AI difficulty levels (`EApexAIDifficulty` Rookie..Legend, `AApexGameModeBase` `?AI=N` & `SetAIDifficulty`)
 
-## Phase 7 — Graphics & Visual Polish
-- [ ] High-detail Formula car chassis/wheel/cockpit assets & PBR materials
-- [ ] Nanite trackside environment assets & Software Lumen lighting pass
-- [ ] Niagara tire smoke, skid marks, floor sparks, and weather/rain spray
-- [ ] GPU/CPU profiling pass for RTX 4060 Laptop (8 GB VRAM)
+## Phase 7 — Graphics & Visual Polish (Completed)
+- [x] High-detail Formula car chassis/wheel/cockpit assets & PBR materials (`SM_ApexFormulaBody`, `SM_ApexRearWingFlap`, `SM_ApexBrakeDisc`, `UApexVehicleVisualsComponent`, 9 PBR materials + `MPC_ApexWeather`)
+- [x] Nanite trackside environment assets & Software Lumen lighting pass (`SM_ApexGrandstand`, `SM_ApexPitBuilding`, `SM_ApexStartGantry`, `SM_ApexTrackLightTower`, `SM_ApexGroundBowl`, `L_TestCircuit` atmosphere/Lumen)
+- [x] Niagara tire smoke, skid marks, floor sparks, and weather/rain spray (`NS_*`, `UApexSkidMarkComponent`, `AApexWeatherManager`)
+- [x] GPU/CPU profiling pass for RTX 4060 Laptop (`UApexGraphicsProfileLibrary`, `DefaultScalability.ini` & `ApexGraphicsAndVFXTests.cpp`)
 
 ## Phase 8 — Online Multiplayer
 - [ ] Online Subsystem sessions & multiplayer lobby UI

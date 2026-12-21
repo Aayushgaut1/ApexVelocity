@@ -8,6 +8,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Graphics/ApexVehicleVisualsComponent.h"
+#include "Graphics/ApexWeatherManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Racing/ApexTrackLimitsComponent.h"
 #include "Track/ApexLapTimingComponent.h"
@@ -67,6 +69,24 @@ void AApexGameModeBase::InitGame(const FString& MapName, const FString& Options,
 
 	const int32 OptionAI = UGameplayStatics::GetIntOption(Options, TEXT("AI"), AIOpponentCount);
 	AIOpponentCount = FMath::Clamp(OptionAI, 0, 19);
+
+	const FString WeatherStr = UGameplayStatics::ParseOption(Options, TEXT("Weather"));
+	if (WeatherStr.Equals(TEXT("Overcast"), ESearchCase::IgnoreCase))
+	{
+		InitialWeatherCondition = EApexWeatherCondition::Overcast;
+	}
+	else if (WeatherStr.Equals(TEXT("LightRain"), ESearchCase::IgnoreCase) || WeatherStr.Equals(TEXT("Rain"), ESearchCase::IgnoreCase))
+	{
+		InitialWeatherCondition = EApexWeatherCondition::LightRain;
+	}
+	else if (WeatherStr.Equals(TEXT("HeavyRain"), ESearchCase::IgnoreCase))
+	{
+		InitialWeatherCondition = EApexWeatherCondition::HeavyRain;
+	}
+	else if (WeatherStr.Equals(TEXT("Clear"), ESearchCase::IgnoreCase))
+	{
+		InitialWeatherCondition = EApexWeatherCondition::Clear;
+	}
 }
 
 void AApexGameModeBase::StartPlay()
@@ -83,6 +103,24 @@ void AApexGameModeBase::StartPlay()
 			SpawnAIOpponents();
 		}
 		TrackManager->InitializeCircuit();
+
+		if (UWorld* World = GetWorld())
+		{
+			AApexWeatherManager* WeatherMgr = nullptr;
+			for (TActorIterator<AApexWeatherManager> It(World); It; ++It)
+			{
+				WeatherMgr = *It;
+				break;
+			}
+			if (!WeatherMgr)
+			{
+				WeatherMgr = World->SpawnActor<AApexWeatherManager>(FVector::ZeroVector, FRotator::ZeroRotator);
+			}
+			if (WeatherMgr)
+			{
+				WeatherMgr->SetWeatherCondition(InitialWeatherCondition, 0.0f);
+			}
+		}
 	}
 
 	if (AApexGameStateBase* GS = GetGameState<AApexGameStateBase>())
@@ -241,6 +279,10 @@ void AApexGameModeBase::SpawnAIOpponents()
 		if (UApexLapTimingComponent* TimingComp = AIVehicle->GetLapTimingComponent())
 		{
 			TimingComp->ConfigureCheckpoints(TrackManager->GetTotalCheckpoints());
+		}
+		if (UApexVehicleVisualsComponent* VisualsComp = AIVehicle->GetVehicleVisualsComponent())
+		{
+			VisualsComp->ApplyTeamLivery(i + 1);
 		}
 
 		AApexAIController* AIController = World->SpawnActor<AApexAIController>(

@@ -6,8 +6,10 @@
 #include "ApexFormulaVehicle.generated.h"
 
 class UApexLapTimingComponent;
+class UApexSkidMarkComponent;
 class UApexTrackLimitsComponent;
 class UApexVehicleMovementComponent;
+class UApexVehicleVisualsComponent;
 class UCameraComponent;
 class USpringArmComponent;
 class UInputMappingContext;
@@ -54,6 +56,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|TrackLimits")
 	UApexTrackLimitsComponent* GetTrackLimitsComponent() const { return TrackLimitsComponent; }
 
+	/** Returns the Phase 7 vehicle detailing, livery, brake glow & Niagara VFX component. */
+	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
+	UApexVehicleVisualsComponent* GetVehicleVisualsComponent() const { return VehicleVisualsComponent; }
+
+	/** Returns the dynamic world-space tire skid ribbon component. */
+	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
+	UApexSkidMarkComponent* GetSkidMarkComponent() const { return SkidMarkComponent; }
+
 	/** Switches to the next camera mode in EApexCameraMode order. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Camera")
 	void CycleCameraMode();
@@ -77,6 +87,12 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|TrackLimits")
 	TObjectPtr<UApexTrackLimitsComponent> TrackLimitsComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Graphics")
+	TObjectPtr<UApexVehicleVisualsComponent> VehicleVisualsComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Graphics")
+	TObjectPtr<UApexSkidMarkComponent> SkidMarkComponent;
 
 	// --- Camera Components ---
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Camera")

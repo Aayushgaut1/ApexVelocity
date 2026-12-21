@@ -95,6 +95,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Apex|Assists")
 	void SetAllWheelsTractionControlEnabled(bool bEnable);
 
+	/** Scales tire friction coefficient smoothly for dry vs wet asphalt conditions. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Weather")
+	void SetWeatherGripScale(float NewGripScale);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Weather")
+	float GetWeatherGripScale() const { return WeatherGripScale; }
+
 	/** Switches between sequential manual shifting and automatic shifting assist. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Transmission")
 	void SetAutomaticShiftingEnabled(bool bEnable);
@@ -149,4 +156,5 @@ private:
 
 	bool bDRSEnabled = false;
 	bool bRaceStartLocked = false;
+	float WeatherGripScale = 1.0f;
 };

@@ -122,7 +122,24 @@ Source/
 
 ---
 
-## 9. Physics, Rendering & Scalability Decisions
+## 9. Graphics, VFX, Weather & Profiling Architecture (Phase 7)
+
+- **PBR Materials & Weather MPC (`Content/ApexVelocity/Materials/`):**
+  - `MPC_ApexWeather` exposes global `Wetness` and `RainIntensity` scalars consumed by `M_TrackVertexColor` (modulating roughness `0.56..0.78 -> 0.11` and darkening tarmac albedo for glossy Software Lumen wet reflections).
+  - Curated PBR materials: `M_ApexCarLivery`, `M_ApexCarbonFiber`, `M_ApexTitanium`, `M_ApexBrakeDiscGlow`, `M_ApexEmissiveLight`, `M_ApexSkidMark`, `M_ApexArchitectureConcrete`, and `M_ApexGrassTerrain`.
+- **Formula Car Detailing & Niagara VFX (`Graphics/ApexVehicleVisualsComponent.h/.cpp`):**
+  - Attached to `AApexFormulaVehicle` (`NoCollision`, preserving Chaos 5-bone simulation); mounts Nanite `SM_ApexFormulaBody` & animated `SM_ApexRearWingFlap` (`0 -> +24 deg` DRS actuation), 4 `SM_ApexBrakeDisc` rotors with thermal `BrakeHeatGlow`, strobe rear rain/brake light, dynamic team liveries (`ApplyTeamLivery`), and Niagara emitters (`NS_TireSmoke`, `NS_FloorSparks`, `NS_RainSpray`).
+- **World-Space Tire Marks (`Graphics/ApexSkidMarkComponent.h/.cpp`):**
+  - Fixed-budget 240-quad `UProceduralMeshComponent` ring buffer laying continuous front/rear rubber ribbons along wheel contact points during slip/lockup/high-G cornering.
+- **Dynamic Weather (`Graphics/ApexWeatherManager.h/.cpp`):**
+  - Drives `EApexWeatherCondition` (`Clear`, `Overcast`, `LightRain`, `HeavyRain` + `?Weather=` URL option), smoothly interpolating `MPC_ApexWeather`, sun/fog atmosphere, camera-following `NS_RainPrecipitation`, and `UApexVehicleMovementComponent::SetWeatherGripScale(1.0 -> 0.85)`.
+- **Nanite Environment & Scalability (`Graphics/ApexGraphicsProfileLibrary.h/.cpp`):**
+  - `L_TestCircuit.umap` upgraded with Software Lumen golden-hour lighting (`DirectionalLight`, `SkyLight` real-time capture, `SkyAtmosphere`, `VolumetricCloud`, `ExponentialHeightFog`, `PostProcessVolume`) and Nanite trackside architecture (`SM_ApexGrandstand`, `SM_ApexPitBuilding`, `SM_ApexStartGantry`, `SM_ApexTrackLightTower`, `SM_ApexGroundBowl`).
+  - `UApexGraphicsProfileLibrary::ApplyGraphicsQualityPreset` manages RTX 4060 8 GB VRAM presets (`Medium`, `High`, `ApexUltra`) and `GetGraphicsPerformanceSnapshot` reports active Lumen/VSM/Nanite/TSR/streaming pool state.
+
+---
+
+## 10. Physics, Rendering & Scalability Decisions
 
 1. **Deterministic High-Speed Physics:** Async physics substepping (`MaxSubstepDeltaTime = 0.008333s`, `MaxSubsteps = 6`) in `Config/DefaultEngine.ini` prevents tire/suspension integration instability at 300+ km/h Formula speeds.
 2. **Rendering Pipeline:** DX12 + SM6 with Nanite, Virtual Shadow Maps, Software Lumen, and TSR tuned for 8 GB VRAM GPUs (`r.Streaming.PoolSize = 3072`, `r.Lumen.HardwareRayTracing = False`).

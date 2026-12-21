@@ -1,7 +1,9 @@
 #include "Track/ApexTrackSpline.h"
 #include "Components/SplineComponent.h"
 #include "KismetProceduralMeshLibrary.h"
+#include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -84,6 +86,16 @@ AApexTrackSpline::AApexTrackSpline()
 	TrackMesh->bUseComplexAsSimpleCollision = true;
 	TrackMesh->SetCollisionProfileName(TEXT("BlockAll"));
 	TrackMesh->SetMobility(EComponentMobility::Static);
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> DefaultTrackMat(
+		TEXT("/Game/ApexVelocity/Materials/M_TrackVertexColor.M_TrackVertexColor"));
+	if (DefaultTrackMat.Succeeded())
+	{
+		AsphaltMaterial = DefaultTrackMat.Object;
+		CurbMaterial = DefaultTrackMat.Object;
+		RunoffMaterial = DefaultTrackMat.Object;
+		BarrierMaterial = DefaultTrackMat.Object;
+	}
 
 	InitializeDefaultCircuitSpline();
 }
