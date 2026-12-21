@@ -74,6 +74,9 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> BrakeDiscMeshes;
 
 	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> WheelVisualMeshes;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> LiveryMID;
 
 	UPROPERTY(Transient)

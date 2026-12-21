@@ -7,6 +7,8 @@
 #include "Racing/ApexTrackLimitsComponent.h"
 #include "Track/ApexLapTimingComponent.h"
 #include "Track/ApexTrackManager.h"
+#include "Track/ApexTrackSpline.h"
+#include "Components/SplineComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/LocalPlayer.h"
@@ -89,30 +91,30 @@ void AApexFormulaVehicle::SetupCameraRig()
 	// 1. Broadcast T-Cam (roll hoop POV cleanly above Halo & nose cone)
 	TCamSpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("TCamSpringArm"));
 	TCamSpringArm->SetupAttachment(RootMesh);
-	TCamSpringArm->SetRelativeLocation(FVector(-38.0f, 0.0f, 138.0f));
+	TCamSpringArm->SetRelativeLocation(FVector(-48.0f, 0.0f, 152.0f));
 	TCamSpringArm->TargetArmLength = 25.0f;
-	TCamSpringArm->SetRelativeRotation(FRotator(-8.0f, 0.0f, 0.0f));
+	TCamSpringArm->SetRelativeRotation(FRotator(-10.0f, 0.0f, 0.0f));
 	TCamSpringArm->bDoCollisionTest = false;
 	TCamSpringArm->bEnableCameraLag = false;
 
 	TCamCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("TCamCamera"));
 	TCamCamera->SetupAttachment(TCamSpringArm, USpringArmComponent::SocketName);
-	TCamCamera->SetFieldOfView(88.0f);
+	TCamCamera->SetFieldOfView(90.0f);
 
 	// 2. Cockpit / Halo POV
 	CockpitCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("CockpitCamera"));
 	CockpitCamera->SetupAttachment(RootMesh);
-	CockpitCamera->SetRelativeLocation(FVector(10.0f, 0.0f, 72.0f));
-	CockpitCamera->SetRelativeRotation(FRotator(-2.0f, 0.0f, 0.0f));
-	CockpitCamera->SetFieldOfView(86.0f);
+	CockpitCamera->SetRelativeLocation(FVector(14.0f, 0.0f, 82.0f));
+	CockpitCamera->SetRelativeRotation(FRotator(-3.0f, 0.0f, 0.0f));
+	CockpitCamera->SetFieldOfView(88.0f);
 
 	// 3. Trailing Chase Camera
 	ChaseSpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("ChaseSpringArm"));
 	ChaseSpringArm->SetupAttachment(RootMesh);
-	ChaseSpringArm->SetRelativeLocation(FVector(0.0f, 0.0f, 110.0f));
-	ChaseSpringArm->TargetArmLength = 460.0f;
-	ChaseSpringArm->SocketOffset = FVector(0.0f, 0.0f, 45.0f);
-	ChaseSpringArm->SetRelativeRotation(FRotator(-10.0f, 0.0f, 0.0f));
+	ChaseSpringArm->SetRelativeLocation(FVector(0.0f, 0.0f, 130.0f));
+	ChaseSpringArm->TargetArmLength = 440.0f;
+	ChaseSpringArm->SocketOffset = FVector(0.0f, 0.0f, 40.0f);
+	ChaseSpringArm->SetRelativeRotation(FRotator(-11.0f, 0.0f, 0.0f));
 	ChaseSpringArm->bDoCollisionTest = true;
 	ChaseSpringArm->bEnableCameraLag = true;
 	ChaseSpringArm->CameraLagSpeed = 14.0f;
@@ -368,11 +370,30 @@ void AApexFormulaVehicle::ResetVehicleUpright()
 	{
 		ApexMovement->StopMovementImmediately();
 		ApexMovement->SetDRSEnabled(false);
+		ApexMovement->SetTargetGear(1, true);
 	}
 
-	const FVector CurrentLoc = GetActorLocation();
-	const FRotator UprightRot(0.0f, GetActorRotation().Yaw, 0.0f);
-	SetActorLocationAndRotation(CurrentLoc + FVector(0.0f, 0.0f, 60.0f), UprightRot, false, nullptr, ETeleportType::TeleportPhysics);
+	FVector ResetLoc = GetActorLocation() + FVector(0.0f, 0.0f, 60.0f);
+	FRotator ResetRot(0.0f, GetActorRotation().Yaw, 0.0f);
+
+	if (const UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AApexTrackSpline> It(const_cast<UWorld*>(World)); It; ++It)
+		{
+			if (const USplineComponent* Spline = It->GetTrackSpline())
+			{
+				const float InputKey = Spline->FindInputKeyClosestToWorldLocation(GetActorLocation());
+				const FVector CenterLoc = Spline->GetLocationAtSplineInputKey(InputKey, ESplineCoordinateSpace::World);
+				const FVector ForwardDir = Spline->GetDirectionAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
+				const FVector UpDir = Spline->GetUpVectorAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
+				ResetLoc = CenterLoc + UpDir * 28.0f;
+				ResetRot = FRotationMatrix::MakeFromXZ(ForwardDir, UpDir).Rotator();
+				break;
+			}
+		}
+	}
+
+	SetActorLocationAndRotation(ResetLoc, ResetRot, false, nullptr, ETeleportType::TeleportPhysics);
 
 	if (USkeletalMeshComponent* VehicleMesh = GetMesh())
 	{

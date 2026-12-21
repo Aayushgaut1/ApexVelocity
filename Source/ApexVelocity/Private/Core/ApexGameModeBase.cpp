@@ -460,7 +460,7 @@ void AApexGameModeBase::TransitionToRacing()
 		{
 			if (UApexVehicleMovementComponent* Movement = It->GetApexMovement())
 			{
-				if (Movement->GetCurrentGear() == 0)
+				if (Movement->GetCurrentGear() <= 0)
 				{
 					Movement->SetTargetGear(1, true);
 				}

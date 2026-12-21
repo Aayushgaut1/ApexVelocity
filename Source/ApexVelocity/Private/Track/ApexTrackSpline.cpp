@@ -53,7 +53,7 @@ namespace
 			Colors.Add(ColorB);
 			Colors.Add(ColorB);
 
-			UKismetProceduralMeshLibrary::ConvertQuadToTriangles(Triangles, BaseIdx + 0, BaseIdx + 1, BaseIdx + 2, BaseIdx + 3);
+			UKismetProceduralMeshLibrary::ConvertQuadToTriangles(Triangles, BaseIdx + 0, BaseIdx + 3, BaseIdx + 2, BaseIdx + 1);
 		}
 	};
 
@@ -199,16 +199,49 @@ void AApexTrackSpline::BuildTrackGeometry()
 		const float PrevV = P.DistanceCm / 500.0f;
 		const float CurV = C.DistanceCm / 500.0f;
 
-		// Section 0: Asphalt main racing surface
+		// Section 0: Asphalt main racing surface (realistic dark charcoal tarmac)
 		AsphaltBuf.AddQuadStrip(
 			P.Location - P.Right * HalfRoad, P.Location + P.Right * HalfRoad,
 			C.Location - C.Right * HalfRoad, C.Location + C.Right * HalfRoad,
 			AvgNormal, AvgForward, PrevV, CurV,
-			FColor(38, 38, 40), FColor(38, 38, 40));
+			FColor(20, 22, 24), FColor(20, 22, 24));
 
-		// Section 1: Alternating red/white rumble curbs (left and right)
+		// Section 1: FIA white boundary stripes + alternating red/white rumble curbs
+		const FColor EdgeLineColor(232, 234, 238);
+		const float EdgeLineWidthCm = 14.0f;
+		const FVector EdgeLift = P.Up * 0.6f;
+		const FVector CEdgeLift = C.Up * 0.6f;
+		CurbBuf.AddQuadStrip(
+			P.Location - P.Right * HalfRoad + EdgeLift, P.Location - P.Right * (HalfRoad - EdgeLineWidthCm) + EdgeLift,
+			C.Location - C.Right * HalfRoad + CEdgeLift, C.Location - C.Right * (HalfRoad - EdgeLineWidthCm) + CEdgeLift,
+			AvgNormal, AvgForward, PrevV, CurV, EdgeLineColor, EdgeLineColor);
+		CurbBuf.AddQuadStrip(
+			P.Location + P.Right * (HalfRoad - EdgeLineWidthCm) + EdgeLift, P.Location + P.Right * HalfRoad + EdgeLift,
+			C.Location + C.Right * (HalfRoad - EdgeLineWidthCm) + CEdgeLift, C.Location + C.Right * HalfRoad + CEdgeLift,
+			AvgNormal, AvgForward, PrevV, CurV, EdgeLineColor, EdgeLineColor);
+
+		// Checkered Start/Finish Strip across grid origin (segment 0)
+		if (i == 0)
+		{
+			const int32 CheckCount = 10;
+			const float CellWidth = (TrackWidthCm - 2.0f * EdgeLineWidthCm) / static_cast<float>(CheckCount);
+			const float StartLat = -HalfRoad + EdgeLineWidthCm;
+			const FVector LineOffset = AvgForward * 140.0f;
+			const FVector LineLift = AvgNormal * 0.9f;
+			for (int32 Cell = 0; Cell < CheckCount; ++Cell)
+			{
+				const float L0 = StartLat + Cell * CellWidth;
+				const float L1 = L0 + CellWidth;
+				const FColor CheckColor = ((Cell % 2) == 0) ? FColor(238, 238, 240) : FColor(24, 24, 28);
+				CurbBuf.AddQuadStrip(
+					P.Location + P.Right * L0 + LineLift, P.Location + P.Right * L1 + LineLift,
+					P.Location + P.Right * L0 + LineOffset + LineLift, P.Location + P.Right * L1 + LineOffset + LineLift,
+					AvgNormal, AvgForward, 0.0f, 1.0f, CheckColor, CheckColor);
+			}
+		}
+
 		const bool bRedSegment = (i % 2) == 0;
-		const FColor CurbColor = bRedSegment ? FColor(195, 28, 28) : FColor(235, 235, 235);
+		const FColor CurbColor = bRedSegment ? FColor(215, 24, 24) : FColor(232, 232, 236);
 
 		if (CurbWidthCm > 0.0f)
 		{
@@ -226,7 +259,7 @@ void AApexTrackSpline::BuildTrackGeometry()
 		// Section 2: Runoff aprons (left and right)
 		if (RunoffWidthCm > 0.0f)
 		{
-			const FColor RunoffColor(72, 76, 80);
+			const FColor RunoffColor(38, 42, 48);
 			RunoffBuf.AddQuadStrip(
 				P.Location - P.Right * BarrierDist, P.Location - P.Right * CurbOuter,
 				C.Location - C.Right * BarrierDist, C.Location - C.Right * CurbOuter,
@@ -238,9 +271,9 @@ void AApexTrackSpline::BuildTrackGeometry()
 				AvgNormal, AvgForward, PrevV, CurV, RunoffColor, RunoffColor);
 		}
 
-		// Section 3: Left and right perimeter safety barriers (inward-facing collision walls)
+		// Section 3: Left and right perimeter safety barriers (matte TechPro / Armco slate)
 		const FVector AvgLeftWallNormal = ((P.Right + C.Right) * 0.5f).GetSafeNormal();
-		const FColor BarrierColor(190, 195, 200);
+		const FColor BarrierColor = ((i % 4) == 0) ? FColor(165, 16, 20) : FColor(34, 40, 50);
 
 		// Left barrier faces +Right (inward toward track)
 		BarrierBuf.AddQuadStrip(

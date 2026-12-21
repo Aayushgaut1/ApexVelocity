@@ -165,7 +165,7 @@ void AApexWeatherManager::ApplyWeatherOutputsToWorld()
 	{
 		if (UDirectionalLightComponent* LightComp = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
 		{
-			const float TargetLux = FMath::Lerp(95000.0f, 22000.0f, FMath::Max(CurrentRainIntensity, CurrentWetness * 0.5f));
+			const float TargetLux = FMath::Lerp(78000.0f, 24000.0f, FMath::Max(CurrentRainIntensity, CurrentWetness * 0.5f));
 			LightComp->SetIntensity(TargetLux);
 		}
 		break;

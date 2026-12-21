@@ -31,6 +31,12 @@ void AApexPlayerController::BeginPlay()
 
 	InitializeRaceUI();
 	BindPlayerStateEvents();
+
+	if (IsLocalPlayerController() && !IsRunningDedicatedServer())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
 }
 
 void AApexPlayerController::OnPossess(APawn* InPawn)

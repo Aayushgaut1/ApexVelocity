@@ -17,7 +17,7 @@ UApexFormulaWheelBase::UApexFormulaWheelBase(const FObjectInitializer& ObjectIni
 	SkidThreshold = 80.0f;
 	MaxWheelspinRotation = 45.0f;
 
-	bABSEnabled = false;
+	bABSEnabled = true;
 	bTractionControlEnabled = false;
 	SweepShape = ESweepShape::Raycast;
 	SweepType = ESweepType::SimpleSweep;
@@ -49,7 +49,7 @@ UApexFormulaFrontWheel::UApexFormulaFrontWheel(const FObjectInitializer& ObjectI
 	WheelMass = 10.5f;
 
 	bAffectedBySteering = true;
-	MaxSteerAngle = 32.0f;
+	MaxSteerAngle = 34.0f;
 
 	bAffectedByBrake = true;
 	MaxBrakeTorque = 4200.0f;
@@ -83,6 +83,7 @@ UApexFormulaRearWheel::UApexFormulaRearWheel(const FObjectInitializer& ObjectIni
 	bAffectedByHandbrake = true;
 	MaxHandBrakeTorque = 6000.0f;
 	bAffectedByEngine = true;
+	bTractionControlEnabled = true;
 
 	CorneringStiffness = 1800.0f;
 	FrictionForceMultiplier = 3.6f;

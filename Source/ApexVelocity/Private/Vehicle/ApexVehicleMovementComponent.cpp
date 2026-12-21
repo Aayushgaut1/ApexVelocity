@@ -14,7 +14,7 @@ namespace
 UApexVehicleMovementComponent::UApexVehicleMovementComponent(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	bReverseAsBrake = false;
+	bReverseAsBrake = true;
 	bThrottleAsBrake = false;
 	bRequiresControllerForInputs = true;
 
@@ -75,14 +75,14 @@ void UApexVehicleMovementComponent::ConfigureFormulaPowertrain()
 	DifferentialSetup.DifferentialType = EVehicleDifferential::RearWheelDrive;
 	DifferentialSetup.FrontRearSplit = 1.0f;
 
-	// 8-speed seamless-shift sequential transmission
-	TransmissionSetup.bUseAutomaticGears = false;
-	TransmissionSetup.bUseAutoReverse = false;
+	// 8-speed seamless-shift sequential transmission (Automatic by default, manual E/Q paddles always override)
+	TransmissionSetup.bUseAutomaticGears = true;
+	TransmissionSetup.bUseAutoReverse = true;
 	TransmissionSetup.FinalRatio = 3.45f;
 	TransmissionSetup.ForwardGearRatios = { 3.30f, 2.55f, 2.04f, 1.67f, 1.40f, 1.19f, 1.03f, 0.91f };
 	TransmissionSetup.ReverseGearRatios = { 3.20f };
 	TransmissionSetup.ChangeUpRPM = 13200.0f;
-	TransmissionSetup.ChangeDownRPM = 8200.0f;
+	TransmissionSetup.ChangeDownRPM = 7800.0f;
 	TransmissionSetup.GearChangeTime = 0.04f;
 	TransmissionSetup.TransmissionEfficiency = 0.95f;
 }
@@ -90,29 +90,30 @@ void UApexVehicleMovementComponent::ConfigureFormulaPowertrain()
 void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
 {
 	SteeringSetup.SteeringType = ESteeringType::Ackermann;
-	SteeringSetup.AngleRatio = 0.75f;
+	SteeringSetup.AngleRatio = 0.78f;
 
 	if (FRichCurve* SteerCurve = SteeringSetup.SteeringCurve.GetRichCurve())
 	{
 		SteerCurve->Reset();
 		SteerCurve->AddKey(0.0f, 1.00f);
-		SteerCurve->AddKey(40.0f, 0.82f);
-		SteerCurve->AddKey(90.0f, 0.58f);
-		SteerCurve->AddKey(150.0f, 0.40f);
-		SteerCurve->AddKey(220.0f, 0.28f);
+		SteerCurve->AddKey(50.0f, 0.88f);
+		SteerCurve->AddKey(100.0f, 0.68f);
+		SteerCurve->AddKey(160.0f, 0.50f);
+		SteerCurve->AddKey(240.0f, 0.36f);
+		SteerCurve->AddKey(340.0f, 0.28f);
 	}
 
 	// Snappy simulator pedal/steering response
-	ThrottleInputRate.RiseRate = 12.0f;
+	ThrottleInputRate.RiseRate = 10.0f;
 	ThrottleInputRate.FallRate = 14.0f;
 	ThrottleInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	BrakeInputRate.RiseRate = 14.0f;
+	BrakeInputRate.RiseRate = 12.0f;
 	BrakeInputRate.FallRate = 16.0f;
 	BrakeInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	SteeringInputRate.RiseRate = 8.0f;
-	SteeringInputRate.FallRate = 10.0f;
+	SteeringInputRate.RiseRate = 6.5f;
+	SteeringInputRate.FallRate = 10.5f;
 	SteeringInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 }
 
@@ -149,9 +150,13 @@ void UApexVehicleMovementComponent::PreTickGT(float DeltaTime)
 	if (bRaceStartLocked)
 	{
 		SetThrottleInput(0.0f);
-		SetBrakeInput(1.0f);
+		SetBrakeInput(0.0f);
 		SetHandbrakeInput(true);
 		SetDRSEnabled(false);
+		if (GetCurrentGear() < 1)
+		{
+			SetTargetGear(1, true);
+		}
 	}
 
 	Super::PreTickGT(DeltaTime);
