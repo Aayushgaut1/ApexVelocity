@@ -120,5 +120,7 @@ private:
 	float CountdownElapsedSeconds = 0.0f;
 	double RaceStartWorldTimeSeconds = 0.0;
 	bool bAISpawnedForSession = false;
+	FString PendingVerificationScreenshotPath;
+	bool bVerificationScreenshotTaken = false;
 	TMap<TWeakObjectPtr<APawn>, FNonPlayerFinishRecord> NonPlayerFinishRecords;
 };

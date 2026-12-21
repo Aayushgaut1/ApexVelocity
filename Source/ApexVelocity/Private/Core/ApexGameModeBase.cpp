@@ -11,6 +11,8 @@
 #include "Graphics/ApexVehicleVisualsComponent.h"
 #include "Graphics/ApexWeatherManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "UnrealClient.h"
 #include "Racing/ApexTrackLimitsComponent.h"
 #include "Track/ApexLapTimingComponent.h"
 #include "Track/ApexTrackManager.h"
@@ -64,6 +66,10 @@ void AApexGameModeBase::InitGame(const FString& MapName, const FString& Options,
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
 
+	NextGridSlotIndex = 0;
+	bAISpawnedForSession = false;
+	NonPlayerFinishRecords.Reset();
+
 	const int32 OptionLaps = UGameplayStatics::GetIntOption(Options, TEXT("Laps"), TotalRaceLaps);
 	TotalRaceLaps = FMath::Max(1, OptionLaps);
 
@@ -91,9 +97,9 @@ void AApexGameModeBase::InitGame(const FString& MapName, const FString& Options,
 
 void AApexGameModeBase::StartPlay()
 {
-	NextGridSlotIndex = 0;
-	bAISpawnedForSession = false;
-	NonPlayerFinishRecords.Reset();
+	bVerificationScreenshotTaken = false;
+	PendingVerificationScreenshotPath.Reset();
+	FParse::Value(FCommandLine::Get(), TEXT("CaptureShot="), PendingVerificationScreenshotPath);
 	Super::StartPlay();
 
 	if (AApexTrackManager* TrackManager = FindOrInitializeTrackManager())
@@ -163,6 +169,13 @@ void AApexGameModeBase::Tick(float DeltaSeconds)
 	if (GS->GetRacePhase() == EApexRacePhase::Racing)
 	{
 		GS->SetRaceTiming(RaceStartWorldTimeSeconds, WorldTime - RaceStartWorldTimeSeconds);
+
+		if (!bVerificationScreenshotTaken && !PendingVerificationScreenshotPath.IsEmpty() && (WorldTime - RaceStartWorldTimeSeconds) >= 2.2)
+		{
+			bVerificationScreenshotTaken = true;
+			FScreenshotRequest::RequestScreenshot(PendingVerificationScreenshotPath, true, false);
+			UE_LOG(LogApexVelocity, Log, TEXT("Requested rendered verification screenshot: %s"), *PendingVerificationScreenshotPath);
+		}
 	}
 
 	EvaluateRaceProgress(WorldTime);
@@ -441,6 +454,19 @@ void AApexGameModeBase::TransitionToRacing()
 	GS->SetRacePhase(EApexRacePhase::Racing);
 
 	SyncVehicleLaunchLocks(false);
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AApexFormulaVehicle> It(World); It; ++It)
+		{
+			if (UApexVehicleMovementComponent* Movement = It->GetApexMovement())
+			{
+				if (Movement->GetCurrentGear() == 0)
+				{
+					Movement->SetTargetGear(1, true);
+				}
+			}
+		}
+	}
 	EvaluateRaceProgress(WorldTime);
 
 	UE_LOG(LogApexVelocity, Log, TEXT("LIGHTS OUT! Race started at %.3fs."), RaceStartWorldTimeSeconds);

@@ -6,10 +6,13 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "ProceduralMeshComponent.h"
+#include "Track/ApexTrackSpline.h"
 #include "Vehicle/ApexFormulaVehicle.h"
 #include "Vehicle/ApexVehicleMovementComponent.h"
 
@@ -157,12 +160,12 @@ void AApexWeatherManager::ApplyWeatherOutputsToWorld()
 		}
 	}
 
-	// Modulate atmospheric sun and fog intensity cleanly
+	// Modulate physical atmospheric sun (Lux for ExtendDefaultLuminanceRange=True) and fog density
 	for (TActorIterator<ADirectionalLight> It(World); It; ++It)
 	{
 		if (UDirectionalLightComponent* LightComp = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
 		{
-			const float TargetLux = FMath::Lerp(9.5f, 3.2f, FMath::Max(CurrentRainIntensity, CurrentWetness * 0.5f));
+			const float TargetLux = FMath::Lerp(95000.0f, 22000.0f, FMath::Max(CurrentRainIntensity, CurrentWetness * 0.5f));
 			LightComp->SetIntensity(TargetLux);
 		}
 		break;
@@ -172,12 +175,32 @@ void AApexWeatherManager::ApplyWeatherOutputsToWorld()
 	{
 		if (UExponentialHeightFogComponent* FogComp = It->GetComponent())
 		{
-			FogComp->SetFogDensity(FMath::Lerp(0.008f, 0.032f, FMath::Max(CurrentRainIntensity, CurrentWetness * 0.4f)));
+			FogComp->SetFogDensity(FMath::Lerp(0.002f, 0.018f, FMath::Max(CurrentRainIntensity, CurrentWetness * 0.4f)));
 		}
 		break;
 	}
 
-	// Propagate wet track grip scale to all active vehicles
+	// Propagate wet track grip scale to all active vehicles and Wetness scalar to track materials
+	for (TActorIterator<AApexTrackSpline> It(World); It; ++It)
+	{
+		if (UProceduralMeshComponent* TrackMeshComp = It->FindComponentByClass<UProceduralMeshComponent>())
+		{
+			for (int32 Sec = 0; Sec < TrackMeshComp->GetNumSections(); ++Sec)
+			{
+				UMaterialInterface* Mat = TrackMeshComp->GetMaterial(Sec);
+				UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Mat);
+				if (!MID && Mat)
+				{
+					MID = TrackMeshComp->CreateAndSetMaterialInstanceDynamic(Sec);
+				}
+				if (MID)
+				{
+					MID->SetScalarParameterValue(TEXT("Wetness"), CurrentWetness);
+				}
+			}
+		}
+	}
+
 	const float GripScale = GetWetTrackGripScale();
 	for (TActorIterator<AApexFormulaVehicle> It(World); It; ++It)
 	{

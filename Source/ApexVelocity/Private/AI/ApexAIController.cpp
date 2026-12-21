@@ -95,6 +95,7 @@ void AApexAIController::ApplyDifficultyAssists()
 	}
 
 	Movement->SetAutomaticShiftingEnabled(true);
+	Movement->SetTargetGear(1, true);
 	Movement->SetAllWheelsABSEnabled(DifficultyConfig.bEnableABS);
 	Movement->SetAllWheelsTractionControlEnabled(DifficultyConfig.bEnableTractionControl);
 }
@@ -173,12 +174,13 @@ void AApexAIController::Tick(float DeltaSeconds)
 	Movement->SetSteeringInput(Cmd.Steer);
 	Movement->SetDRSEnabled(Cmd.bEnableDRS);
 
-	// Guard against permanent barrier wedging during active racing
+	// Guard against permanent barrier wedging during active racing (do not trigger while braking for traffic)
 	const bool bRaceActive = !GS || (GS->GetRacePhase() == EApexRacePhase::Racing);
-	if (bRaceActive && Movement->GetSpeedKMH() < 8.0f)
+	const bool bWaitingOnTraffic = (Cmd.BehaviorState == EApexAIBehaviorState::Overtaking && Cmd.TargetSpeedKMH < 25.0f);
+	if (bRaceActive && !bWaitingOnTraffic && Movement->GetSpeedKMH() < 6.0f)
 	{
 		StuckTimerSeconds += DeltaSeconds;
-		if (StuckTimerSeconds >= 2.75f)
+		if (StuckTimerSeconds >= 3.5f)
 		{
 			RecoverStuckVehicle();
 			StuckTimerSeconds = 0.0f;
@@ -387,6 +389,31 @@ void AApexAIController::EvaluateTrafficAndRacecraft(
 		}
 	}
 
+	// Standing-start lane discipline: stay cleanly in your own grid column until Start/Finish,
+	// steering around a car only if it directly occupies your physical column ahead.
+	const UApexLapTimingComponent* SelfTiming = SelfPawn->FindComponentByClass<UApexLapTimingComponent>();
+	if (SelfTiming && SelfTiming->GetCurrentLap() == 0)
+	{
+		if (AheadCar && ClosestAheadMeters < 22.0f && FMath::Abs(AheadCarLatCm - SelfLateralCm) < 260.0f)
+		{
+			const float RightSpace = MaxHalfWidthCm - AheadCarLatCm;
+			const float LeftSpace = AheadCarLatCm + MaxHalfWidthCm;
+			const float PassSign = (RightSpace >= LeftSpace) ? 1.0f : -1.0f;
+			const float DesiredWorldLatCm = FMath::Clamp(
+				AheadCarLatCm + PassSign * AIOvertakeLaneClearanceCm,
+				-MaxHalfWidthCm,
+				MaxHalfWidthCm);
+			OutDesiredExtraLateralCm = DesiredWorldLatCm - SelfLineNode.OptimalLateralOffsetCm;
+			OutBehaviorState = EApexAIBehaviorState::Overtaking;
+		}
+		else
+		{
+			OutDesiredExtraLateralCm = FMath::Clamp(SelfLateralCm, -MaxHalfWidthCm, MaxHalfWidthCm) - SelfLineNode.OptimalLateralOffsetCm;
+			OutBehaviorState = EApexAIBehaviorState::RacingLine;
+		}
+		return;
+	}
+
 	// Overtaking & forward longitudinal spacing
 	if (AheadCar && ClosestAheadMeters < AIOvertakeTriggerMeters)
 	{
@@ -456,10 +483,16 @@ void AApexAIController::RecoverStuckVehicle()
 	const FVector TrackUp = Spline->GetUpVectorAtDistanceAlongSpline(DistCm, ESplineCoordinateSpace::World).GetSafeNormal();
 	const FRotator TrackRot = FRotationMatrix::MakeFromXZ(TrackFwd, TrackUp).Rotator();
 
+	const float PreSpeedKMH = Vehicle->GetApexMovement() ? Vehicle->GetApexMovement()->GetSpeedKMH() : 0.0f;
+	const int32 PreGear = Vehicle->GetApexMovement() ? Vehicle->GetApexMovement()->GetCurrentGear() : 0;
+	const float PreRPM = Vehicle->GetApexMovement() ? Vehicle->GetApexMovement()->GetEngineRotationSpeed() : 0.0f;
+	const FVector PreLoc = Vehicle->GetActorLocation();
+
 	if (UApexVehicleMovementComponent* Movement = Vehicle->GetApexMovement())
 	{
 		Movement->StopMovementImmediately();
 		Movement->SetDRSEnabled(false);
+		Movement->SetTargetGear(1, true);
 	}
 
 	Vehicle->SetActorLocationAndRotation(
@@ -475,6 +508,6 @@ void AApexAIController::RecoverStuckVehicle()
 		MeshComp->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
 	}
 
-	UE_LOG(LogApexVelocity, Log, TEXT("AI %s recovered onto track centerline at dist %.1f m."),
-		*GetName(), DistCm * 0.01f);
+	UE_LOG(LogApexVelocity, Log, TEXT("AI %s recovered onto track centerline at dist %.1f m (PreLoc=%s, PreSpeed=%.1f km/h, PreGear=%d, PreRPM=%.0f, Thr=%.2f, Steer=%.2f, State=%d)."),
+		*GetName(), DistCm * 0.01f, *PreLoc.ToString(), PreSpeedKMH, PreGear, PreRPM, LastCommand.Throttle, LastCommand.Steer, static_cast<int32>(LastCommand.BehaviorState));
 }

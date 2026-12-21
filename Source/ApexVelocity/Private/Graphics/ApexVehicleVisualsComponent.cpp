@@ -56,6 +56,11 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 		return;
 	}
 
+	if (UMaterialInterface* TireRubberMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ApexVelocity/Materials/M_ApexTireRubber.M_ApexTireRubber")))
+	{
+		RootSkel->SetMaterial(0, TireRubberMat);
+	}
+
 	auto CreateAttachedMesh = [Vehicle, RootSkel](const TCHAR* CompName, UStaticMesh* MeshAsset, const FVector& RelLoc, const FVector& RelScale = FVector::OneVector) -> UStaticMeshComponent*
 	{
 		UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(Vehicle, FName(CompName));

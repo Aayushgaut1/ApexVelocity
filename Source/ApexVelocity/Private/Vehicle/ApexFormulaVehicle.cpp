@@ -86,12 +86,12 @@ void AApexFormulaVehicle::SetupCameraRig()
 {
 	USkeletalMeshComponent* RootMesh = GetMesh();
 
-	// 1. Broadcast T-Cam (roll hoop POV)
+	// 1. Broadcast T-Cam (roll hoop POV cleanly above Halo & nose cone)
 	TCamSpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("TCamSpringArm"));
 	TCamSpringArm->SetupAttachment(RootMesh);
-	TCamSpringArm->SetRelativeLocation(FVector(-35.0f, 0.0f, 128.0f));
+	TCamSpringArm->SetRelativeLocation(FVector(-38.0f, 0.0f, 138.0f));
 	TCamSpringArm->TargetArmLength = 25.0f;
-	TCamSpringArm->SetRelativeRotation(FRotator(-6.0f, 0.0f, 0.0f));
+	TCamSpringArm->SetRelativeRotation(FRotator(-8.0f, 0.0f, 0.0f));
 	TCamSpringArm->bDoCollisionTest = false;
 	TCamSpringArm->bEnableCameraLag = false;
 

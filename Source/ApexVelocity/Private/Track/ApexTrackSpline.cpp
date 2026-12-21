@@ -79,13 +79,13 @@ AApexTrackSpline::AApexTrackSpline()
 	TrackSpline = CreateDefaultSubobject<USplineComponent>(TEXT("TrackSpline"));
 	RootComponent = TrackSpline;
 	TrackSpline->SetClosedLoop(true);
-	TrackSpline->SetMobility(EComponentMobility::Static);
+	TrackSpline->SetMobility(EComponentMobility::Movable);
 
 	TrackMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TrackMesh"));
 	TrackMesh->SetupAttachment(TrackSpline);
 	TrackMesh->bUseComplexAsSimpleCollision = true;
 	TrackMesh->SetCollisionProfileName(TEXT("BlockAll"));
-	TrackMesh->SetMobility(EComponentMobility::Static);
+	TrackMesh->SetMobility(EComponentMobility::Movable);
 
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> DefaultTrackMat(
 		TEXT("/Game/ApexVelocity/Materials/M_TrackVertexColor.M_TrackVertexColor"));
@@ -144,10 +144,7 @@ void AApexTrackSpline::OnConstruction(const FTransform& Transform)
 void AApexTrackSpline::BeginPlay()
 {
 	Super::BeginPlay();
-	if (TrackMesh && TrackMesh->GetNumSections() == 0)
-	{
-		BuildTrackGeometry();
-	}
+	BuildTrackGeometry();
 }
 
 void AApexTrackSpline::BuildTrackGeometry()
@@ -157,6 +154,8 @@ void AApexTrackSpline::BuildTrackGeometry()
 		return;
 	}
 
+	TrackSpline->SetMobility(EComponentMobility::Movable);
+	TrackMesh->SetMobility(EComponentMobility::Movable);
 	TrackSpline->UpdateSpline();
 	const float TotalLength = TrackSpline->GetSplineLength();
 	if (TotalLength <= SampleStepCm)
@@ -271,6 +270,7 @@ void AApexTrackSpline::BuildTrackGeometry()
 	CommitSection(1, CurbBuf, CurbMaterial);
 	CommitSection(2, RunoffBuf, RunoffMaterial);
 	CommitSection(3, BarrierBuf, BarrierMaterial);
+	TrackMesh->MarkRenderStateDirty();
 }
 
 float AApexTrackSpline::GetTrackLengthCm() const
