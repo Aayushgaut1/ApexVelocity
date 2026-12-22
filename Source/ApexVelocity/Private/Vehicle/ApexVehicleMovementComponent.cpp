@@ -1,6 +1,7 @@
 #include "Vehicle/ApexVehicleMovementComponent.h"
 #include "Components/SkinnedMeshComponent.h"
 #include "Expansion/ApexCarCatalog.h"
+#include "Expansion/ApexTireAndPitComponent.h"
 #include "Vehicle/ApexFormulaWheel.h"
 
 namespace
@@ -95,26 +96,27 @@ void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
 	if (FRichCurve* SteerCurve = SteeringSetup.SteeringCurve.GetRichCurve())
 	{
 		// Note: ChaosVehicles evaluates SteeringCurve vs speed in MPH
+		// Progressive F1 sensitivity: crisp hairpins, ultra-stable 330+ km/h straights
 		SteerCurve->Reset();
 		SteerCurve->AddKey(0.0f, 1.00f);
-		SteerCurve->AddKey(30.0f, 0.78f);
-		SteerCurve->AddKey(70.0f, 0.48f);
-		SteerCurve->AddKey(120.0f, 0.30f);
-		SteerCurve->AddKey(180.0f, 0.21f);
-		SteerCurve->AddKey(225.0f, 0.17f);
+		SteerCurve->AddKey(30.0f, 0.72f);
+		SteerCurve->AddKey(65.0f, 0.46f);
+		SteerCurve->AddKey(105.0f, 0.31f);
+		SteerCurve->AddKey(155.0f, 0.22f);
+		SteerCurve->AddKey(220.0f, 0.16f);
 	}
 
-	// Razor-sharp responsive Formula throttle, carbon braking & speed-progressive steering
-	ThrottleInputRate.RiseRate = 12.0f;
-	ThrottleInputRate.FallRate = 16.0f;
+	// Crisp, predictable linear input ramp + progressive speed-sensitive steering curve
+	ThrottleInputRate.RiseRate = 9.0f;
+	ThrottleInputRate.FallRate = 14.0f;
 	ThrottleInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	BrakeInputRate.RiseRate = 14.0f;
-	BrakeInputRate.FallRate = 18.0f;
+	BrakeInputRate.RiseRate = 10.5f;
+	BrakeInputRate.FallRate = 15.0f;
 	BrakeInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	SteeringInputRate.RiseRate = 5.2f;
-	SteeringInputRate.FallRate = 11.5f;
+	SteeringInputRate.RiseRate = 4.2f;
+	SteeringInputRate.FallRate = 11.0f;
 	SteeringInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 }
 
@@ -157,6 +159,40 @@ void UApexVehicleMovementComponent::PreTickGT(float DeltaTime)
 		if (GetCurrentGear() < 1)
 		{
 			SetTargetGear(1, true);
+		}
+	}
+	else
+	{
+		// Realistic Formula 1 electronic/aero speed limits (Pit limiter 80, Reverse 60, DRS closed 332, DRS open 352 km/h)
+		const float SignedSpeedKMH = GetForwardSpeed() * CmPerSecToKMH;
+		bool bPitLimiter = false;
+		if (const AActor* Owner = GetOwner())
+		{
+			if (const UApexTireAndPitComponent* TirePit = Owner->FindComponentByClass<UApexTireAndPitComponent>())
+			{
+				bPitLimiter = TirePit->IsPitSpeedLimiterActive();
+			}
+		}
+
+		if (SignedSpeedKMH >= 0.0f)
+		{
+			const float SpeedCapKMH = bPitLimiter ? 80.0f : (bDRSEnabled ? MaxSpeedDRSOpenKMH : MaxSpeedDRSClosedKMH);
+			if (SignedSpeedKMH > SpeedCapKMH - 8.0f && RawThrottleInput > 0.0f)
+			{
+				const float RampAlpha = FMath::GetMappedRangeValueClamped(
+					FVector2D(SpeedCapKMH - 8.0f, SpeedCapKMH),
+					FVector2D(1.0f, 0.0f),
+					SignedSpeedKMH);
+				SetThrottleInput(RawThrottleInput * RampAlpha);
+			}
+		}
+		else if (FMath::Abs(SignedSpeedKMH) > MaxReverseSpeedKMH - 8.0f && RawBrakeInput > 0.0f && GetCurrentGear() < 0)
+		{
+			const float RevRamp = FMath::GetMappedRangeValueClamped(
+				FVector2D(MaxReverseSpeedKMH - 8.0f, MaxReverseSpeedKMH),
+				FVector2D(1.0f, 0.0f),
+				FMath::Abs(SignedSpeedKMH));
+			SetBrakeInput(RawBrakeInput * RevRamp);
 		}
 	}
 

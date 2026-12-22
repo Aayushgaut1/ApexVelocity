@@ -184,13 +184,13 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 	}
 
 	UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	AStaticMeshActor* FloorActor = TestWorld->SpawnActor<AStaticMeshActor>(FVector(0.0f, 0.0f, -50.0f), FRotator::ZeroRotator);
+	AStaticMeshActor* FloorActor = TestWorld->SpawnActor<AStaticMeshActor>(FVector(150000.0f, 0.0f, -50.0f), FRotator::ZeroRotator);
 	if (FloorActor && CubeMesh)
 	{
 		UStaticMeshComponent* FloorMeshComp = FloorActor->GetStaticMeshComponent();
 		FloorMeshComp->SetMobility(EComponentMobility::Movable);
 		FloorMeshComp->SetStaticMesh(CubeMesh);
-		FloorActor->SetActorScale3D(FVector(1000.0f, 200.0f, 1.0f));
+		FloorActor->SetActorScale3D(FVector(4000.0f, 2000.0f, 1.0f));
 		FloorMeshComp->SetCollisionProfileName(TEXT("BlockAll"));
 		FloorMeshComp->SetMobility(EComponentMobility::Static);
 	}
@@ -247,6 +247,7 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 
 		// Test left steering response (-0.5 left steer for 0.5s)
 		const float YawBeforeLeft = Vehicle->GetActorRotation().Yaw;
+		const float SpinBeforeLeft = Vehicle->GetVehicleVisualsComponent() ? Vehicle->GetVehicleVisualsComponent()->GetWheelSpinAngleDeg(0) : 0.0f;
 		for (int32 Step = 0; Step < 30; ++Step)
 		{
 			Movement->SetThrottleInput(0.5f);
@@ -257,7 +258,7 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Vehicle turned left under negative steering input"), YawAfterLeft < YawBeforeLeft - 1.0f);
 		if (const UApexVehicleVisualsComponent* Visuals = Vehicle->GetVehicleVisualsComponent())
 		{
-			TestTrue(TEXT("Front left tyre rotated from rolling spin"), FMath::Abs(Visuals->GetWheelSpinAngleDeg(0)) > 15.0f);
+			TestTrue(TEXT("Front left tyre rotated from rolling spin"), FMath::Abs(Visuals->GetWheelSpinAngleDeg(0) - SpinBeforeLeft) > 15.0f);
 			TestTrue(TEXT("Front tyres turned left with steering input"), Visuals->GetWheelSteerAngleDeg(0) < -2.0f && Visuals->GetWheelSteerAngleDeg(1) < -2.0f);
 			TestTrue(TEXT("Rear tyres did not steer"), FMath::IsNearlyZero(Visuals->GetWheelSteerAngleDeg(2), 0.1f));
 			TestTrue(TEXT("Cockpit steering wheel turned left"), Visuals->GetSteeringWheelRollDeg() < -10.0f);
@@ -296,6 +297,26 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 		// Verify live telemetry struct
 		const FApexVehicleTelemetry Telemetry = Movement->GetVehicleTelemetry();
 		TestEqual(TEXT("Telemetry gear matches movement gear"), Telemetry.CurrentGear, Movement->GetCurrentGear());
+
+		// Verify realistic Formula 1 acceleration envelope & electronic/aero top-speed limit (<= 336 km/h DRS closed)
+		Movement->SetBrakeInput(0.0f);
+		Movement->SetSteeringInput(0.0f);
+		Movement->SetDRSEnabled(false);
+		float PeakSpeedDRSClosed = 0.0f;
+		for (int32 Step = 0; Step < 960; ++Step) // 16.0s straight-line pull
+		{
+			Movement->SetThrottleInput(1.0f);
+			WorldWrapper.TickTestWorld(FixedDt);
+			const float CurSpd = Movement->GetSpeedKMH();
+			PeakSpeedDRSClosed = FMath::Max(PeakSpeedDRSClosed, CurSpd);
+			if (Step == 180 || Step == 360 || Step == 600 || Step == 959)
+			{
+				AddInfo(FString::Printf(TEXT("Straight %.1fs: Speed=%.1f km/h, Gear=%d, RPM=%.0f"),
+					(Step + 1) * FixedDt, CurSpd, Movement->GetCurrentGear(), Movement->GetEngineRotationSpeed()));
+			}
+		}
+		TestTrue(TEXT("Realistic F1 top speed reached (> 260 km/h)"), PeakSpeedDRSClosed > 260.0f);
+		TestTrue(TEXT("DRS-closed speed cap enforced (<= 338 km/h)"), PeakSpeedDRSClosed <= 338.0f);
 	}
 
 	WorldWrapper.EndPlayInTestWorld();

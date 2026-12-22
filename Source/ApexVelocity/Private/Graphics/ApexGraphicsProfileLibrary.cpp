@@ -48,39 +48,63 @@ void UApexGraphicsProfileLibrary::ApplyGraphicsQualityPreset(const UObject* Worl
 {
 	CurrentQualityPreset = Preset;
 
-	// Always keep Software Lumen GI + TSR enabled on RTX 4060 8 GB VRAM profile
+	// Always keep Software Lumen GI + sharp TSR enabled on RTX 4060 8 GB VRAM profile
 	SetCVarInt(TEXT("r.Lumen.HardwareRayTracing"), 0);
 	SetCVarInt(TEXT("r.DynamicGlobalIlluminationMethod"), 1);
 	SetCVarInt(TEXT("r.ReflectionMethod"), 1);
 	SetCVarInt(TEXT("r.AntiAliasingMethod"), 4);
 
+	// Crisp native pixels & clean temporal stability (eliminates shimmering/pixelation)
+	SetCVarFloat(TEXT("r.TSR.History.ScreenPercentage"), 100.0f);
+	SetCVarInt(TEXT("r.TSR.RejectionAntiAliasingQuality"), 2);
+	SetCVarInt(TEXT("r.TSR.ShadingRejection.Flickering"), 1);
+	SetCVarInt(TEXT("r.PostProcessAAQuality"), 4);
+	SetCVarFloat(TEXT("r.Tonemapper.Sharpen"), 0.42f);
+	SetCVarInt(TEXT("r.MotionBlurQuality"), 1);
+	SetCVarFloat(TEXT("r.MotionBlur.Amount"), 0.025f);
+
+	// Smooth frame pacing & huge FPS win on RTX 4060 Laptop without losing visual crispness
+	SetCVarInt(TEXT("r.VolumetricCloud"), 0);
+	SetCVarInt(TEXT("r.Shadow.Virtual.MaxPhysicalPages"), 1024);
+	SetCVarFloat(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), 0.5f);
+	SetCVarFloat(TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal"), 1.0f);
+
 	switch (Preset)
 	{
 	case EApexGraphicsQualityPreset::Medium:
-		SetCVarInt(TEXT("r.Streaming.PoolSize"), 2560);
+		SetCVarInt(TEXT("r.Streaming.PoolSize"), 2048);
 		SetCVarFloat(TEXT("r.ScreenPercentage"), 90.0f);
+		SetCVarInt(TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor"), 16);
+		SetCVarInt(TEXT("r.LumenScene.Radiosity.ProbeSpacing"), 8);
+		SetCVarInt(TEXT("r.Lumen.Reflections.DownsampleFactor"), 2);
+		SetCVarInt(TEXT("sg.GlobalIlluminationQuality"), 1);
+		SetCVarInt(TEXT("sg.ReflectionQuality"), 1);
+		SetCVarInt(TEXT("sg.ShadowQuality"), 2);
+		SetCVarInt(TEXT("sg.EffectsQuality"), 1);
+		break;
+
+	case EApexGraphicsQualityPreset::High:
+	default:
+		SetCVarInt(TEXT("r.Streaming.PoolSize"), 2560);
+		SetCVarFloat(TEXT("r.ScreenPercentage"), 100.0f);
+		SetCVarInt(TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor"), 16);
+		SetCVarInt(TEXT("r.LumenScene.Radiosity.ProbeSpacing"), 8);
+		SetCVarInt(TEXT("r.Lumen.Reflections.DownsampleFactor"), 2);
 		SetCVarInt(TEXT("sg.GlobalIlluminationQuality"), 2);
 		SetCVarInt(TEXT("sg.ReflectionQuality"), 2);
 		SetCVarInt(TEXT("sg.ShadowQuality"), 2);
 		SetCVarInt(TEXT("sg.EffectsQuality"), 2);
 		break;
 
-	case EApexGraphicsQualityPreset::High:
-	default:
+	case EApexGraphicsQualityPreset::ApexUltra:
 		SetCVarInt(TEXT("r.Streaming.PoolSize"), 3072);
 		SetCVarFloat(TEXT("r.ScreenPercentage"), 100.0f);
+		SetCVarInt(TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor"), 8);
+		SetCVarInt(TEXT("r.LumenScene.Radiosity.ProbeSpacing"), 4);
+		SetCVarInt(TEXT("r.Lumen.Reflections.DownsampleFactor"), 1);
 		SetCVarInt(TEXT("sg.GlobalIlluminationQuality"), 3);
 		SetCVarInt(TEXT("sg.ReflectionQuality"), 3);
 		SetCVarInt(TEXT("sg.ShadowQuality"), 3);
-		SetCVarInt(TEXT("sg.EffectsQuality"), 3);
-		break;
-
-	case EApexGraphicsQualityPreset::ApexUltra:
-		SetCVarInt(TEXT("r.Streaming.PoolSize"), 3584);
-		SetCVarFloat(TEXT("r.ScreenPercentage"), 100.0f);
-		SetCVarInt(TEXT("sg.GlobalIlluminationQuality"), 3);
-		SetCVarInt(TEXT("sg.ReflectionQuality"), 3);
-		SetCVarInt(TEXT("sg.ShadowQuality"), 4);
 		SetCVarInt(TEXT("sg.EffectsQuality"), 3);
 		break;
 	}

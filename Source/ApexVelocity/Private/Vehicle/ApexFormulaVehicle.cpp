@@ -109,11 +109,11 @@ void AApexFormulaVehicle::SetupCameraRig()
 	TCamCamera->SetupAttachment(TCamSpringArm, USpringArmComponent::SocketName);
 	TCamCamera->SetFieldOfView(90.0f);
 
-	// 2. Cockpit / Halo POV (clear view of F1 Steering Wheel, OLED/LEDs & steering front tyres)
+	// 2. Cockpit / Halo POV (elevated cleanly above Halo brow for clear steering wheel + front tyres view)
 	CockpitCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("CockpitCamera"));
 	CockpitCamera->SetupAttachment(RootMesh);
-	CockpitCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 84.5f));
-	CockpitCamera->SetRelativeRotation(FRotator(-20.0f, 0.0f, 0.0f));
+	CockpitCamera->SetRelativeLocation(FVector(6.0f, 0.0f, 90.5f));
+	CockpitCamera->SetRelativeRotation(FRotator(-22.5f, 0.0f, 0.0f));
 	CockpitCamera->SetFieldOfView(88.0f);
 
 	// 3. Trailing Chase Camera
@@ -262,9 +262,9 @@ void AApexFormulaVehicle::UpdateChaseCameraFOV(float DeltaSeconds)
 	}
 	else if (CockpitCamera && CurrentCameraMode == EApexCameraMode::Cockpit)
 	{
-		const float TargetHeadY = FMath::Clamp(Tele.LateralG * 1.1f, -3.2f, 3.2f);
-		const float TargetHeadX = FMath::Clamp(-Tele.LongitudinalG * 1.2f, -3.0f, 3.0f);
-		const FVector TargetLoc(TargetHeadX, TargetHeadY, 84.5f + HighSpeedShake * 0.65f);
+		const float TargetHeadY = FMath::Clamp(Tele.LateralG * 0.9f, -2.5f, 2.5f);
+		const float TargetHeadX = FMath::Clamp(6.0f - Tele.LongitudinalG * 1.1f, 3.0f, 8.5f);
+		const FVector TargetLoc(TargetHeadX, TargetHeadY, 90.5f + HighSpeedShake * 0.45f);
 		CockpitCamera->SetRelativeLocation(FMath::VInterpTo(CockpitCamera->GetRelativeLocation(), TargetLoc, DeltaSeconds, 12.0f));
 	}
 }

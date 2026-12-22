@@ -188,6 +188,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.0"))
 	float DRSDownforceCoefficient = 2.40f;
 
+	/** Realistic Formula 1 speed limits (km/h). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Powertrain", meta = (ClampMin = "100.0"))
+	float MaxSpeedDRSClosedKMH = 332.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Powertrain", meta = (ClampMin = "120.0"))
+	float MaxSpeedDRSOpenKMH = 352.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Powertrain", meta = (ClampMin = "20.0"))
+	float MaxReverseSpeedKMH = 60.0f;
+
 	/** Minimum forward speed (km/h) required to activate DRS. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.0"))
 	float DRSMinimumSpeedKMH = 100.0f;

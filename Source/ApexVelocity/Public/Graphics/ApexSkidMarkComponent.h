@@ -77,6 +77,10 @@ private:
 	TArray<FColor> Colors;
 	TArray<FProcMeshTangent> Tangents;
 
+	int32 CachedWheelBoneIndices[4] = { INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE };
+	bool bBoneIndicesCached = false;
+	bool bMeshSectionCreated = false;
+	float RebuildCooldownSeconds = 0.0f;
 	int32 WriteCursorQuad = 0;
 	int32 ActiveQuadCount = 0;
 	bool bMeshDirty = false;

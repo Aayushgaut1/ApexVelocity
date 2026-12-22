@@ -104,19 +104,28 @@ void UApexSkidMarkComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	const bool bHeavySlideOrLock =
 		Tele.bWheelSlipping ||
 		(Tele.Brake > 0.65f && Tele.SpeedKMH > 35.0f) ||
-		(FMath::Abs(Tele.LateralG) > 1.85f && Tele.SpeedKMH > 45.0f);
+		(FMath::Abs(Tele.LateralG) > 2.25f && Tele.SpeedKMH > 55.0f);
 
 	if (bHeavySlideOrLock && Tele.SpeedKMH > 15.0f)
 	{
+		if (!bBoneIndicesCached)
+		{
+			for (int32 w = 0; w < 4; ++w)
+			{
+				CachedWheelBoneIndices[w] = MeshComp->GetBoneIndex(WheelBoneNames[w]);
+			}
+			bBoneIndicesCached = true;
+		}
+
 		const float SlipStrength = FMath::Clamp(
-			FMath::Max3(Tele.bWheelSlipping ? 0.85f : 0.0f, Tele.Brake * 0.8f, FMath::Abs(Tele.LateralG) / 2.6f),
+			FMath::Max3(Tele.bWheelSlipping ? 0.85f : 0.0f, Tele.Brake * 0.8f, FMath::Abs(Tele.LateralG) / 2.8f),
 			0.25f,
 			1.0f);
 
 		const FVector Fwd = Vehicle->GetActorForwardVector().GetSafeNormal2D();
 		for (int32 w = 0; w < 4; ++w)
 		{
-			const int32 BoneIdx = MeshComp->GetBoneIndex(WheelBoneNames[w]);
+			const int32 BoneIdx = CachedWheelBoneIndices[w];
 			if (BoneIdx != INDEX_NONE)
 			{
 				const FVector WheelCenter = MeshComp->GetBoneTransform(BoneIdx).GetLocation();
@@ -133,10 +142,13 @@ void UApexSkidMarkComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		}
 	}
 
-	if (bMeshDirty)
+	// Throttle GPU mesh uploads to ~15 Hz to eliminate per-frame hitching
+	RebuildCooldownSeconds = FMath::Max(0.0f, RebuildCooldownSeconds - DeltaTime);
+	if (bMeshDirty && RebuildCooldownSeconds <= 0.0f)
 	{
 		RebuildMeshSection();
 		bMeshDirty = false;
+		RebuildCooldownSeconds = 0.066f;
 	}
 }
 
@@ -237,6 +249,7 @@ void UApexSkidMarkComponent::ClearAllSkidMarks()
 	{
 		SkidMesh->ClearAllMeshSections();
 	}
+	bMeshSectionCreated = false;
 }
 
 void UApexSkidMarkComponent::RebuildMeshSection()
@@ -246,9 +259,17 @@ void UApexSkidMarkComponent::RebuildMeshSection()
 		return;
 	}
 
-	SkidMesh->CreateMeshSection(0, Vertices, Triangles, Normals, UVs, Colors, Tangents, false);
-	if (SkidMarkMaterial)
+	if (!bMeshSectionCreated)
 	{
-		SkidMesh->SetMaterial(0, SkidMarkMaterial);
+		SkidMesh->CreateMeshSection(0, Vertices, Triangles, Normals, UVs, Colors, Tangents, false);
+		if (SkidMarkMaterial)
+		{
+			SkidMesh->SetMaterial(0, SkidMarkMaterial);
+		}
+		bMeshSectionCreated = true;
+	}
+	else
+	{
+		SkidMesh->UpdateMeshSection(0, Vertices, Normals, UVs, Colors, Tangents);
 	}
 }

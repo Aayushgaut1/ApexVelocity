@@ -199,6 +199,10 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 		{
 			DiscComp->SetMaterial(0, BrakeHeatMID);
 		}
+		DiscComp->SetCastShadow(false);
+		DiscComp->bAffectDistanceFieldLighting = false;
+		DiscComp->bAffectDynamicIndirectLighting = false;
+		DiscComp->bVisibleInRayTracing = false;
 		DiscComp->RegisterComponent();
 		BrakeDiscMeshes.Add(DiscComp);
 	}
@@ -240,6 +244,10 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 			*FString::Printf(TEXT("SuspensionArm_%d"), ArmIdx),
 			SuspArmAsset,
 			SuspensionInboardMounts[ArmIdx]);
+		ArmComp->SetCastShadow(false);
+		ArmComp->bAffectDistanceFieldLighting = false;
+		ArmComp->bAffectDynamicIndirectLighting = false;
+		ArmComp->bVisibleInRayTracing = false;
 		SuspensionArmMeshes.Add(ArmComp);
 	}
 
@@ -252,6 +260,9 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 
 	UStaticMesh* SteeringWheelAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/ApexVelocity/Meshes/SM_ApexSteeringWheel.SM_ApexSteeringWheel"));
 	SteeringWheelMesh = CreateChassisMesh(SteeringWheelPivot, TEXT("FormulaSteeringWheelMesh"), SteeringWheelAsset, FVector::ZeroVector, FRotator::ZeroRotator, FVector(0.82f, 0.82f, 0.82f));
+	SteeringWheelMesh->SetCastShadow(false);
+	SteeringWheelMesh->bAffectDistanceFieldLighting = false;
+	SteeringWheelMesh->bAffectDynamicIndirectLighting = false;
 	if (UMaterialInterface* EmissiveMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ApexVelocity/Materials/M_ApexEmissiveLight.M_ApexEmissiveLight")))
 	{
 		SteeringLEDMID = UMaterialInstanceDynamic::Create(EmissiveMat, this);
@@ -272,6 +283,9 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 
 	UStaticMesh* CubeAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	RearRainLightMesh = CreateChassisMesh(ChassisVisualPivot, TEXT("RearRainLightMesh"), CubeAsset, FVector(-232.0f, 0.0f, 34.0f), FRotator::ZeroRotator, FVector(0.06f, 0.14f, 0.10f));
+	RearRainLightMesh->SetCastShadow(false);
+	RearRainLightMesh->bAffectDistanceFieldLighting = false;
+	RearRainLightMesh->bAffectDynamicIndirectLighting = false;
 	if (UMaterialInterface* EmissiveMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ApexVelocity/Materials/M_ApexEmissiveLight.M_ApexEmissiveLight")))
 	{
 		RainLightMID = UMaterialInstanceDynamic::Create(EmissiveMat, this);
@@ -381,13 +395,21 @@ void UApexVehicleVisualsComponent::TickComponent(float DeltaTime, ELevelTick Tic
 	}
 
 	float Wetness = 0.0f;
-	if (const UWorld* World = GetWorld())
+	if (!bWeatherManagerSearched || !CachedWeatherManager.IsValid())
 	{
-		for (TActorIterator<AApexWeatherManager> It(const_cast<UWorld*>(World)); It; ++It)
+		if (const UWorld* World = GetWorld())
 		{
-			Wetness = It->GetCurrentWetness();
-			break;
+			bWeatherManagerSearched = true;
+			for (TActorIterator<AApexWeatherManager> It(const_cast<UWorld*>(World)); It; ++It)
+			{
+				CachedWeatherManager = *It;
+				break;
+			}
 		}
+	}
+	if (const AApexWeatherManager* Weather = CachedWeatherManager.Get())
+	{
+		Wetness = Weather->GetCurrentWetness();
 	}
 
 	if (Vehicle->GetLocalRole() == ROLE_SimulatedProxy)
@@ -497,7 +519,9 @@ void UApexVehicleVisualsComponent::UpdateVisualsFromState(
 
 	if (SparksPointLight)
 	{
-		SparksPointLight->SetIntensity(bSparksActive ? 2200.0f : 0.0f);
+		const AApexFormulaVehicle* OwnerVeh = Cast<AApexFormulaVehicle>(GetOwner());
+		const bool bShowLight = bSparksActive && (!OwnerVeh || OwnerVeh->IsLocallyControlled());
+		SparksPointLight->SetIntensity(bShowLight ? 1800.0f : 0.0f);
 	}
 }
 

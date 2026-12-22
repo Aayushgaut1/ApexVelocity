@@ -10,6 +10,7 @@ class UNiagaraSystem;
 class UPointLightComponent;
 class USceneComponent;
 class UStaticMeshComponent;
+class AApexWeatherManager;
 
 /**
  * Attaches sculpted Nanite Formula bodywork, animated wheels (spin/steer/suspension),
@@ -167,6 +168,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPointLightComponent> SparksPointLight;
+
+	TWeakObjectPtr<AApexWeatherManager> CachedWeatherManager;
+	bool bWeatherManagerSearched = false;
 
 	int32 CurrentTeamIndex = 0;
 	float BrakeHeatLevel = 0.0f;
