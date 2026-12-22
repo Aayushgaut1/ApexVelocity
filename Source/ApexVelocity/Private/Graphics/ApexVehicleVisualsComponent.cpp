@@ -286,6 +286,17 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 	RearRainLightMesh->SetCastShadow(false);
 	RearRainLightMesh->bAffectDistanceFieldLighting = false;
 	RearRainLightMesh->bAffectDynamicIndirectLighting = false;
+
+	// Emissive gear-shift exhaust flame cone tucked inside central titanium exhaust
+	ExhaustFlameMesh = CreateChassisMesh(ChassisVisualPivot, TEXT("ExhaustFlameMesh"), CubeAsset, FVector(-230.0f, 0.0f, 39.0f), FRotator::ZeroRotator, FVector(0.01f, 0.01f, 0.01f));
+	ExhaustFlameMesh->SetCastShadow(false);
+	ExhaustFlameMesh->bAffectDistanceFieldLighting = false;
+	ExhaustFlameMesh->bAffectDynamicIndirectLighting = false;
+	ExhaustFlameMesh->SetVisibility(false);
+	if (UMaterialInterface* FlameMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ApexVelocity/Materials/M_ApexExhaustFlame.M_ApexExhaustFlame")))
+	{
+		ExhaustFlameMesh->SetMaterial(0, FlameMat);
+	}
 	if (UMaterialInterface* EmissiveMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ApexVelocity/Materials/M_ApexEmissiveLight.M_ApexEmissiveLight")))
 	{
 		RainLightMID = UMaterialInstanceDynamic::Create(EmissiveMat, this);
@@ -699,6 +710,38 @@ void UApexVehicleVisualsComponent::ApplyWheelAndSteeringAnimations(
 				CachedTireCompoundIdx = CompoundIdx;
 				WheelAccentMID->SetVectorParameterValue(TEXT("CompoundColor"), GetTireCompoundColor(TirePit->GetCurrentCompound()));
 			}
+		}
+	}
+
+	// 7. Driver helmet apex-look animation (turns head smoothly up to +/- 18 deg into corners!)
+	if (DriverHelmetMesh)
+	{
+		const float TargetHelmetYaw = SteerNormalized * 18.0f;
+		CurrentHelmetYawDeg = (DeltaTime > 0.0f)
+			? FMath::FInterpTo(CurrentHelmetYawDeg, TargetHelmetYaw, DeltaTime, 10.0f)
+			: TargetHelmetYaw;
+		DriverHelmetMesh->SetRelativeRotation(FRotator(0.0f, CurrentHelmetYawDeg, 0.0f));
+	}
+
+	// 8. Exhaust flame pop animation on gear shift or high-RPM overrun
+	if (ExhaustFlameMesh && Movement)
+	{
+		const int32 CurGear = Movement->GetCurrentGear();
+		if (CurGear != LastObservedGear && CurGear >= 1 && SpeedKMH > 40.0f)
+		{
+			ExhaustFlameTimer = 0.095f;
+		}
+		LastObservedGear = CurGear;
+		ExhaustFlameTimer = FMath::Max(0.0f, ExhaustFlameTimer - FMath::Max(0.0f, DeltaTime));
+		const bool bShowFlame = (ExhaustFlameTimer > 0.0f);
+		if (ExhaustFlameMesh->IsVisible() != bShowFlame)
+		{
+			ExhaustFlameMesh->SetVisibility(bShowFlame);
+		}
+		if (bShowFlame)
+		{
+			const float Alpha = ExhaustFlameTimer / 0.095f;
+			ExhaustFlameMesh->SetRelativeScale3D(FVector(0.28f * Alpha + 0.08f, 0.065f, 0.065f));
 		}
 	}
 }

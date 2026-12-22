@@ -116,6 +116,9 @@ private:
 	TObjectPtr<UStaticMeshComponent> RearRainLightMesh;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> ExhaustFlameMesh;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<USceneComponent>> WheelHubPivots;
 
 	UPROPERTY(Transient)
@@ -182,6 +185,9 @@ private:
 	float RainLightBlinkTimer = 0.0f;
 	float SyntheticWheelSpinDeg = 0.0f;
 	int32 CachedTireCompoundIdx = -1;
+	int32 LastObservedGear = 1;
+	float ExhaustFlameTimer = 0.0f;
+	float CurrentHelmetYawDeg = 0.0f;
 	float CachedWheelSteerDeg[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	float CachedWheelSpinDeg[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	float CachedWheelSuspCm[4] = { 0.0f, 0.0f, 0.0f, 0.0f };

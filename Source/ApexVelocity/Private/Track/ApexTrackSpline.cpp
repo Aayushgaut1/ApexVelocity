@@ -90,13 +90,23 @@ AApexTrackSpline::AApexTrackSpline()
 
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> DefaultTrackMat(
 		TEXT("/Game/ApexVelocity/Materials/M_TrackVertexColor.M_TrackVertexColor"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> AsphaltMat(
+		TEXT("/Game/ApexVelocity/Materials/M_ApexAsphalt.M_ApexAsphalt"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> RunoffMat(
+		TEXT("/Game/ApexVelocity/Materials/M_ApexRunoff.M_ApexRunoff"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BarrierMat(
+		TEXT("/Game/ApexVelocity/Materials/M_ApexSponsorBarrier.M_ApexSponsorBarrier"));
+
 	if (DefaultTrackMat.Succeeded())
 	{
-		AsphaltMaterial = DefaultTrackMat.Object;
 		CurbMaterial = DefaultTrackMat.Object;
+		AsphaltMaterial = DefaultTrackMat.Object;
 		RunoffMaterial = DefaultTrackMat.Object;
 		BarrierMaterial = DefaultTrackMat.Object;
 	}
+	if (AsphaltMat.Succeeded()) { AsphaltMaterial = AsphaltMat.Object; }
+	if (RunoffMat.Succeeded())  { RunoffMaterial = RunoffMat.Object; }
+	if (BarrierMat.Succeeded()) { BarrierMaterial = BarrierMat.Object; }
 
 	InitializeDefaultCircuitSpline();
 }
@@ -245,13 +255,13 @@ void AApexTrackSpline::BuildTrackGeometry()
 			C.Location + C.Right * (HalfRoad - EdgeLineWidthCm) + CEdgeLift, C.Location + C.Right * HalfRoad + CEdgeLift,
 			AvgNormal, AvgForward, PrevV, CurV, EdgeLineColor, EdgeLineColor);
 
-		// Checkered Start/Finish Strip across grid origin (segment 0)
+		// Checkered Start/Finish Strip across grid origin (segment 0) + Painted F1 Grid U-Boxes (P1..P8)
 		if (i == 0)
 		{
-			const int32 CheckCount = 10;
+			const int32 CheckCount = 12;
 			const float CellWidth = (TrackWidthCm - 2.0f * EdgeLineWidthCm) / static_cast<float>(CheckCount);
 			const float StartLat = -HalfRoad + EdgeLineWidthCm;
-			const FVector LineOffset = AvgForward * 140.0f;
+			const FVector LineOffset = AvgForward * 150.0f;
 			const FVector LineLift = AvgNormal * 0.9f;
 			for (int32 Cell = 0; Cell < CheckCount; ++Cell)
 			{
@@ -262,6 +272,38 @@ void AApexTrackSpline::BuildTrackGeometry()
 					P.Location + P.Right * L0 + LineLift, P.Location + P.Right * L1 + LineLift,
 					P.Location + P.Right * L0 + LineOffset + LineLift, P.Location + P.Right * L1 + LineOffset + LineLift,
 					AvgNormal, AvgForward, 0.0f, 1.0f, CheckColor, CheckColor);
+			}
+
+			// Painted white F1 Starting Grid U-Boxes behind Start/Finish
+			const FColor GridPaint(240, 242, 246);
+			for (int32 Slot = 0; Slot < 8; ++Slot)
+			{
+				const int32 Row = Slot / 2;
+				const bool bRight = (Slot % 2) == 1;
+				const float StaggerExtra = bRight ? (GridRowSpacingCm * 0.45f) : 0.0f;
+				const float BoxDist = WrapSplineDistance(TotalLength - PoleDistanceBehindStartCm - Row * GridRowSpacingCm - StaggerExtra, TotalLength);
+				const FVector BC = TrackSpline->GetLocationAtDistanceAlongSpline(BoxDist, ESplineCoordinateSpace::Local) + AvgNormal * 1.1f;
+				const FVector BF = TrackSpline->GetDirectionAtDistanceAlongSpline(BoxDist, ESplineCoordinateSpace::Local).GetSafeNormal();
+				const FVector BR = FVector::CrossProduct(AvgNormal, BF).GetSafeNormal();
+				const FVector Center = BC + BR * (bRight ? GridColumnOffsetCm : -GridColumnOffsetCm);
+				const float FrontOff = 235.0f;
+				const float SideOff = 128.0f;
+				const float LineT = 16.0f;
+				const float RailLen = 190.0f;
+				// Front bar
+				CurbBuf.AddQuadStrip(
+					Center + BF * FrontOff - BR * SideOff, Center + BF * FrontOff + BR * SideOff,
+					Center + BF * (FrontOff + LineT) - BR * SideOff, Center + BF * (FrontOff + LineT) + BR * SideOff,
+					AvgNormal, BF, 0.0f, 1.0f, GridPaint, GridPaint);
+				// Left & right side guide rails
+				CurbBuf.AddQuadStrip(
+					Center + BF * (FrontOff - RailLen) - BR * SideOff, Center + BF * (FrontOff - RailLen) - BR * (SideOff - LineT),
+					Center + BF * FrontOff - BR * SideOff, Center + BF * FrontOff - BR * (SideOff - LineT),
+					AvgNormal, BF, 0.0f, 1.0f, GridPaint, GridPaint);
+				CurbBuf.AddQuadStrip(
+					Center + BF * (FrontOff - RailLen) + BR * (SideOff - LineT), Center + BF * (FrontOff - RailLen) + BR * SideOff,
+					Center + BF * FrontOff + BR * (SideOff - LineT), Center + BF * FrontOff + BR * SideOff,
+					AvgNormal, BF, 0.0f, 1.0f, GridPaint, GridPaint);
 			}
 		}
 
@@ -306,11 +348,29 @@ void AApexTrackSpline::BuildTrackGeometry()
 			C.Location - C.Right * BarrierDist + C.Up * BarrierHeightCm, C.Location - C.Right * BarrierDist,
 			AvgLeftWallNormal, AvgForward, PrevV, CurV, BarrierColor, BarrierColor);
 
-		// Right barrier faces -Right (inward toward track)
-		BarrierBuf.AddQuadStrip(
-			P.Location + P.Right * BarrierDist, P.Location + P.Right * BarrierDist + P.Up * BarrierHeightCm,
-			C.Location + C.Right * BarrierDist, C.Location + C.Right * BarrierDist + C.Up * BarrierHeightCm,
-			-AvgLeftWallNormal, AvgForward, PrevV, CurV, BarrierColor, BarrierColor);
+		// Right barrier faces -Right (inward toward track) — invert U/V cleanly so sponsor text is upright & left-to-right!
+		{
+			const int32 BaseIdx = BarrierBuf.Vertices.Num();
+			const FVector PBot = P.Location + P.Right * BarrierDist;
+			const FVector PTop = PBot + P.Up * BarrierHeightCm;
+			const FVector CBot = C.Location + C.Right * BarrierDist;
+			const FVector CTop = CBot + C.Up * BarrierHeightCm;
+			BarrierBuf.Vertices.Add(PBot);
+			BarrierBuf.Vertices.Add(CBot);
+			BarrierBuf.Vertices.Add(CTop);
+			BarrierBuf.Vertices.Add(PTop);
+			for (int32 k = 0; k < 4; ++k)
+			{
+				BarrierBuf.Normals.Add(-AvgLeftWallNormal);
+				BarrierBuf.Tangents.Add(FProcMeshTangent(AvgForward, false));
+				BarrierBuf.Colors.Add(BarrierColor);
+			}
+			BarrierBuf.UVs.Add(FVector2D(1.0f, -PrevV));
+			BarrierBuf.UVs.Add(FVector2D(1.0f, -CurV));
+			BarrierBuf.UVs.Add(FVector2D(0.0f, -CurV));
+			BarrierBuf.UVs.Add(FVector2D(0.0f, -PrevV));
+			UKismetProceduralMeshLibrary::ConvertQuadToTriangles(BarrierBuf.Triangles, BaseIdx + 0, BaseIdx + 3, BaseIdx + 2, BaseIdx + 1);
+		}
 	}
 
 	TrackMesh->ClearAllMeshSections();
