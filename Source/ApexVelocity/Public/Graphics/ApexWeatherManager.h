@@ -33,6 +33,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Apex|Weather")
 	void SetWeatherCondition(EApexWeatherCondition NewCondition, float TransitionSeconds = 4.0f);
 
+	/** Enables dynamic multi-stage weather evolution during a race. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Weather")
+	void EnableDynamicWeatherCycle(bool bEnable, float StageIntervalSeconds = 45.0f);
+
+	/** Advances to the next stage in the dynamic weather cycle immediately. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Weather")
+	void AdvanceWeatherStage(float TransitionSeconds = 8.0f);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Weather")
+	bool IsDynamicWeatherCycleEnabled() const { return bDynamicWeatherEnabled; }
+
 	UFUNCTION(BlueprintPure, Category = "Apex|Weather")
 	EApexWeatherCondition GetWeatherCondition() const { return CurrentCondition; }
 
@@ -67,4 +78,8 @@ private:
 	float CurrentRainIntensity = 0.0f;
 	float TargetRainIntensity = 0.0f;
 	float ActiveTransitionRate = 0.5f;
+	bool bDynamicWeatherEnabled = false;
+	float DynamicStageIntervalSeconds = 45.0f;
+	float DynamicStageElapsedSeconds = 0.0f;
+	int32 DynamicStageIndex = 0;
 };

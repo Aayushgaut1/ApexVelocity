@@ -1,5 +1,6 @@
 #include "Track/ApexTrackSpline.h"
 #include "Components/SplineComponent.h"
+#include "Expansion/ApexCircuitCatalog.h"
 #include "KismetProceduralMeshLibrary.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -133,6 +134,30 @@ void AApexTrackSpline::InitializeDefaultCircuitSpline()
 	}
 	TrackSpline->SetClosedLoop(true, false);
 	TrackSpline->UpdateSpline();
+}
+
+void AApexTrackSpline::LoadCircuitLayout(EApexCircuitId CircuitId)
+{
+	if (!TrackSpline)
+	{
+		return;
+	}
+
+	const FApexCircuitDefinition Def = UApexCircuitCatalog::GetCircuitDefinition(CircuitId);
+	if (Def.ControlPoints.Num() < 4)
+	{
+		return;
+	}
+
+	ActiveCircuitId = CircuitId;
+	TrackSpline->ClearSplinePoints(false);
+	for (const FVector& Pt : Def.ControlPoints)
+	{
+		TrackSpline->AddSplinePoint(Pt, ESplineCoordinateSpace::Local, false);
+	}
+	TrackSpline->SetClosedLoop(true, false);
+	TrackSpline->UpdateSpline();
+	BuildTrackGeometry();
 }
 
 void AApexTrackSpline::OnConstruction(const FTransform& Transform)

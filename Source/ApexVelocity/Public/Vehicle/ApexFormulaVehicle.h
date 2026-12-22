@@ -7,6 +7,7 @@
 
 class UApexLapTimingComponent;
 class UApexSkidMarkComponent;
+class UApexTireAndPitComponent;
 class UApexTrackLimitsComponent;
 class UApexVehicleMovementComponent;
 class UApexVehicleVisualsComponent;
@@ -98,6 +99,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
 	UApexSkidMarkComponent* GetSkidMarkComponent() const { return SkidMarkComponent; }
 
+	/** Returns the Phase 9 tire compound, wear, temperature, and pit-stop component. */
+	UFUNCTION(BlueprintPure, Category = "Apex|Tires")
+	UApexTireAndPitComponent* GetTireAndPitComponent() const { return TireAndPitComponent; }
+
 	/** Switches to the next camera mode in EApexCameraMode order. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Camera")
 	void CycleCameraMode();
@@ -127,6 +132,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Graphics")
 	TObjectPtr<UApexSkidMarkComponent> SkidMarkComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Tires")
+	TObjectPtr<UApexTireAndPitComponent> TireAndPitComponent;
 
 	// --- Camera Components ---
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex|Camera")

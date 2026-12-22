@@ -78,6 +78,16 @@ void AApexWeatherManager::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	if (bDynamicWeatherEnabled && DynamicStageIntervalSeconds > 0.0f)
+	{
+		DynamicStageElapsedSeconds += FMath::Max(0.0f, DeltaSeconds);
+		if (DynamicStageElapsedSeconds >= DynamicStageIntervalSeconds)
+		{
+			DynamicStageElapsedSeconds = 0.0f;
+			AdvanceWeatherStage(8.0f);
+		}
+	}
+
 	const bool bChanged = !FMath::IsNearlyEqual(CurrentWetness, TargetWetness, 0.002f)
 		|| !FMath::IsNearlyEqual(CurrentRainIntensity, TargetRainIntensity, 0.002f);
 
@@ -103,6 +113,28 @@ void AApexWeatherManager::Tick(float DeltaSeconds)
 			}
 		}
 	}
+}
+
+void AApexWeatherManager::EnableDynamicWeatherCycle(bool bEnable, float StageIntervalSeconds)
+{
+	bDynamicWeatherEnabled = bEnable;
+	DynamicStageIntervalSeconds = FMath::Max(1.0f, StageIntervalSeconds);
+	DynamicStageElapsedSeconds = 0.0f;
+}
+
+void AApexWeatherManager::AdvanceWeatherStage(float TransitionSeconds)
+{
+	static const EApexWeatherCondition CycleOrder[] =
+	{
+		EApexWeatherCondition::Clear,
+		EApexWeatherCondition::Overcast,
+		EApexWeatherCondition::LightRain,
+		EApexWeatherCondition::HeavyRain,
+		EApexWeatherCondition::Overcast,
+		EApexWeatherCondition::Clear
+	};
+	DynamicStageIndex = (DynamicStageIndex + 1) % UE_ARRAY_COUNT(CycleOrder);
+	SetWeatherCondition(CycleOrder[DynamicStageIndex], TransitionSeconds);
 }
 
 void AApexWeatherManager::SetWeatherCondition(EApexWeatherCondition NewCondition, float TransitionSeconds)

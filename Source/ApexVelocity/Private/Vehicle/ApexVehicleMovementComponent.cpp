@@ -1,5 +1,6 @@
 #include "Vehicle/ApexVehicleMovementComponent.h"
 #include "Components/SkinnedMeshComponent.h"
+#include "Expansion/ApexCarCatalog.h"
 #include "Vehicle/ApexFormulaWheel.h"
 
 namespace
@@ -240,14 +241,40 @@ void UApexVehicleMovementComponent::SetAllWheelsTractionControlEnabled(bool bEna
 void UApexVehicleMovementComponent::SetWeatherGripScale(float NewGripScale)
 {
 	WeatherGripScale = FMath::Clamp(NewGripScale, 0.70f, 1.05f);
+	ReapplyCombinedWheelGrip();
+}
+
+void UApexVehicleMovementComponent::SetTireWearGripScale(float NewTireGripScale)
+{
+	TireWearGripScale = FMath::Clamp(NewTireGripScale, 0.55f, 1.15f);
+	ReapplyCombinedWheelGrip();
+}
+
+void UApexVehicleMovementComponent::ReapplyCombinedWheelGrip()
+{
+	const float Combined = FMath::Clamp(WeatherGripScale * TireWearGripScale, 0.50f, 1.20f);
 	for (int32 Index = 0; Index < Wheels.Num(); ++Index)
 	{
 		if (UChaosVehicleWheel* Wheel = Wheels[Index])
 		{
 			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 6.0f : 6.8f;
-			Wheel->FrictionForceMultiplier = BaseFriction * WeatherGripScale;
+			Wheel->FrictionForceMultiplier = BaseFriction * Combined;
 		}
 	}
+}
+
+void UApexVehicleMovementComponent::ApplyCarSpec(EApexCarSpecId SpecId)
+{
+	const FApexCarSpecDefinition Spec = UApexCarCatalog::GetCarSpec(SpecId);
+	ActiveCarSpec = SpecId;
+
+	Mass = Spec.ChassisMassKg;
+	BaseDragCoefficient = Spec.BaseDragCoefficient;
+	DRSDragCoefficient = Spec.DRSDragCoefficient;
+	BaseDownforceCoefficient = Spec.BaseDownforceCoefficient;
+	DRSDownforceCoefficient = Spec.DRSDownforceCoefficient;
+	EngineSetup.MaxTorque = Spec.PeakTorqueNm;
+	ApplyCurrentAeroCoefficients();
 }
 
 void UApexVehicleMovementComponent::SetAutomaticShiftingEnabled(bool bEnable)

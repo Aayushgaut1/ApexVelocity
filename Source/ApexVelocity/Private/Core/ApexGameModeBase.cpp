@@ -11,6 +11,7 @@
 #include "Graphics/ApexGraphicsProfileLibrary.h"
 #include "Graphics/ApexVehicleVisualsComponent.h"
 #include "Graphics/ApexWeatherManager.h"
+#include "Expansion/ApexCircuitCatalog.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "UnrealClient.h"
@@ -91,6 +92,13 @@ void AApexGameModeBase::InitGame(const FString& MapName, const FString& Options,
 		SessionDisplayName = OptionSessionName.Replace(TEXT("_"), TEXT(" "));
 	}
 
+	const FString CircuitStr = UGameplayStatics::ParseOption(Options, TEXT("Circuit"));
+	if (!CircuitStr.IsEmpty() && UApexCircuitCatalog::ParseCircuitId(CircuitStr, SelectedCircuitId))
+	{
+		bOverrideCircuitLayout = true;
+	}
+	bDynamicWeatherCycle = (UGameplayStatics::GetIntOption(Options, TEXT("DynamicWeather"), bDynamicWeatherCycle ? 1 : 0) != 0);
+
 	const FString WeatherStr = UGameplayStatics::ParseOption(Options, TEXT("Weather"));
 	if (WeatherStr.Equals(TEXT("Overcast"), ESearchCase::IgnoreCase))
 	{
@@ -123,6 +131,10 @@ void AApexGameModeBase::StartPlay()
 
 	if (AApexTrackManager* TrackManager = FindOrInitializeTrackManager())
 	{
+		if (bOverrideCircuitLayout && TrackManager->GetTrackSpline())
+		{
+			TrackManager->GetTrackSpline()->LoadCircuitLayout(SelectedCircuitId);
+		}
 		if (!bStartInLobbyMode && AIOpponentCount > 0)
 		{
 			SpawnAIOpponents();
@@ -144,6 +156,7 @@ void AApexGameModeBase::StartPlay()
 			if (WeatherMgr)
 			{
 				WeatherMgr->SetWeatherCondition(InitialWeatherCondition, 0.0f);
+				WeatherMgr->EnableDynamicWeatherCycle(bDynamicWeatherCycle, 45.0f);
 			}
 		}
 	}

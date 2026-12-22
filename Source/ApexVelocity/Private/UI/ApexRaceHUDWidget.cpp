@@ -13,6 +13,7 @@
 #include "Core/ApexGameStateBase.h"
 #include "Core/ApexPlayerState.h"
 #include "Engine/World.h"
+#include "Expansion/ApexTireAndPitComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Racing/ApexTrackLimitsComponent.h"
 #include "Styling/CoreStyle.h"
@@ -259,6 +260,9 @@ void UApexRaceHUDWidget::BuildWidgetTree()
 
 	GForceText = MakeHudText(WidgetTree, TEXT("GForceText"), TEXT("LAT 0.0G  |  LON 0.0G"), 11, MutedText);
 	TeleVBox->AddChildToVerticalBox(GForceText);
+
+	TirePitText = MakeHudText(WidgetTree, TEXT("TirePitText"), TEXT("TIRE M 100% 82C  |  PITS 0"), 11, FLinearColor(0.95f, 0.85f, 0.25f, 1.0f), true);
+	TeleVBox->AddChildToVerticalBox(TirePitText);
 
 	// --- 5. Bottom-Left Live Circuit Minimap ---
 	TrackMinimap = WidgetTree->ConstructWidget<UApexTrackMinimapWidget>(UApexTrackMinimapWidget::StaticClass(), TEXT("TrackMinimap"));
@@ -519,6 +523,19 @@ void UApexRaceHUDWidget::UpdateVehicleTelemetry()
 	{
 		GForceText->SetText(FText::FromString(FString::Printf(
 			TEXT("LAT %+.1fG  |  LON %+.1fG"), Tele.LateralG, Tele.LongitudinalG)));
+	}
+	if (TirePitText)
+	{
+		if (const UApexTireAndPitComponent* TirePit = Vehicle->GetTireAndPitComponent())
+		{
+			const FString CompLabel = UApexTireAndPitComponent::GetCompoundShortLabel(TirePit->GetCurrentCompound());
+			const FString PitTag = TirePit->IsInPitStop()
+				? TEXT("IN PIT")
+				: (TirePit->IsPitStopRequested() ? TEXT("PIT REQ") : FString::Printf(TEXT("PITS %d"), TirePit->GetPitStopsCompleted()));
+			TirePitText->SetText(FText::FromString(FString::Printf(
+				TEXT("TIRE %s %.0f%% %.0fC  |  %s"),
+				*CompLabel, TirePit->GetTireHealthPct(), TirePit->GetTireTemperatureC(), *PitTag)));
+		}
 	}
 }
 

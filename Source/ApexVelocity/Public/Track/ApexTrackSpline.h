@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Expansion/ApexExpansionTypes.h"
 #include "GameFramework/Actor.h"
 #include "ApexTrackSpline.generated.h"
 
@@ -26,6 +27,13 @@ public:
 	/** Rebuilds all procedural track, curb, runoff, and barrier mesh sections from TrackSpline. */
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Apex|Track")
 	void BuildTrackGeometry();
+
+	/** Loads one of the six international-inspired circuit layouts and rebuilds track geometry. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Track")
+	void LoadCircuitLayout(EApexCircuitId CircuitId);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Track")
+	EApexCircuitId GetActiveCircuitId() const { return ActiveCircuitId; }
 
 	/** Returns the world transform for a 2x2 staggered Formula starting grid slot behind the start line. */
 	UFUNCTION(BlueprintPure, Category = "Apex|Track")
@@ -108,4 +116,7 @@ protected:
 
 private:
 	void InitializeDefaultCircuitSpline();
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Apex|Track", meta = (AllowPrivateAccess = "true"))
+	EApexCircuitId ActiveCircuitId = EApexCircuitId::Silverhurst;
 };

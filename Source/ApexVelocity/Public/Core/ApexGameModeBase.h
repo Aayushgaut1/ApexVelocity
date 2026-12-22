@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "AI/ApexAITypes.h"
+#include "Expansion/ApexExpansionTypes.h"
 #include "Graphics/ApexGraphicsTypes.h"
 #include "Racing/ApexRaceTypes.h"
 #include "ApexGameModeBase.generated.h"
@@ -137,6 +138,16 @@ protected:
 	/** Session display name (?SessionName=...). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Multiplayer")
 	FString SessionDisplayName = TEXT("Apex Velocity Grand Prix");
+
+	/** Optional circuit layout override (?Circuit=Silverhurst|MonteRiviera|MonzaAutodromo|ArdennesSpa|SuzukaFigure|YasMarinaHarbour). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Expansion")
+	EApexCircuitId SelectedCircuitId = EApexCircuitId::Silverhurst;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Expansion")
+	bool bOverrideCircuitLayout = false;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Expansion")
+	bool bDynamicWeatherCycle = false;
 
 private:
 	struct FNonPlayerFinishRecord

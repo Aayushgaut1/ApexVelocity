@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "ChaosWheeledVehicleMovementComponent.h"
+#include "Expansion/ApexExpansionTypes.h"
 #include "ApexVehicleMovementComponent.generated.h"
 
 /**
@@ -129,6 +130,26 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|Weather")
 	float GetWeatherGripScale() const { return WeatherGripScale; }
 
+	/** Scales tire friction from compound choice, temperature, and tire wear (combined with weather grip). */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Tires")
+	void SetTireWearGripScale(float NewTireGripScale);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Tires")
+	float GetTireWearGripScale() const { return TireWearGripScale; }
+
+	/** Applies one of the selectable Formula car aero/powertrain specifications. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Car")
+	void ApplyCarSpec(EApexCarSpecId SpecId);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Car")
+	EApexCarSpecId GetActiveCarSpec() const { return ActiveCarSpec; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Car")
+	float GetBaseDragCoefficient() const { return BaseDragCoefficient; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Car")
+	float GetBaseDownforceCoefficient() const { return BaseDownforceCoefficient; }
+
 	/** Switches between sequential manual shifting and automatic shifting assist. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Transmission")
 	void SetAutomaticShiftingEnabled(bool bEnable);
@@ -184,8 +205,11 @@ private:
 	void ConfigureFormulaPowertrain();
 	void ConfigureFormulaSteeringAndInputs();
 	void ApplyCurrentAeroCoefficients();
+	void ReapplyCombinedWheelGrip();
 
 	bool bDRSEnabled = false;
 	bool bRaceStartLocked = false;
 	float WeatherGripScale = 1.0f;
+	float TireWearGripScale = 1.0f;
+	EApexCarSpecId ActiveCarSpec = EApexCarSpecId::ApexV6Standard;
 };

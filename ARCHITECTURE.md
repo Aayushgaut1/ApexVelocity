@@ -37,7 +37,8 @@ Source/
     │   ├── Racing/        # Race rules, timing, penalties, standings (Phase 5)
     │   ├── AI/            # Racing line follower, overtaking/defending AI controller (Phase 6)
     │   ├── Networking/    # Session management, dedicated server hooks (Phase 8)
-    │   └── UI/            # Telemetry HUD, race standings, lobby widgets (Phase 5/8)
+    │   ├── Expansion/     # Circuits, car specs, tires/pits, championship & career (Phase 9)
+    │   └── UI/            # Telemetry HUD, minimap, race standings, lobby widgets (Phase 5/8/9)
     └── Private/
         ├── Core/
         ├── Vehicle/
@@ -45,6 +46,7 @@ Source/
         ├── Racing/
         ├── AI/
         ├── Networking/
+        ├── Expansion/
         └── UI/
 ```
 
@@ -155,7 +157,23 @@ Source/
 
 ---
 
-## 11. Physics, Rendering & Scalability Decisions
+## 11. Expansion Architecture (Phase 9)
+
+- **Shared Types (`Expansion/ApexExpansionTypes.h`):**
+  - Defines `EApexCircuitId`, `EApexCarSpecId`, `EApexTireCompound`, `EApexCareerTier`, `FApexCircuitDefinition`, `FApexCarSpecDefinition`, `FApexChampionshipEntry`, and `FApexCareerProfile`.
+- **Circuit Catalog & Dynamic Layouts (`Expansion/ApexCircuitCatalog.h/.cpp`, `Track/ApexTrackSpline.h/.cpp`):**
+  - Defines 6 international-inspired closed-loop spline circuits (`Silverhurst`, `MonteRiviera`, `MonzaAutodromo`, `ArdennesSpa`, `SuzukaFigure`, `YasMarinaHarbour`) with `ParseCircuitId()` for URL selection (`?Circuit=<Name>` in `AApexGameModeBase::InitGame`) and runtime rebuild via `AApexTrackSpline::LoadCircuitLayout(EApexCircuitId)`.
+- **Formula Car Specs (`Expansion/ApexCarCatalog.h/.cpp`, `Vehicle/ApexVehicleMovementComponent.h/.cpp`):**
+  - Defines 5 aero/mass/powertrain specs (`ApexV6Standard`, `ApexV6LowDrag`, `ApexV6HighDownforce`, `ApexV6LightHybrid`, `ApexV6Endurance`) applied via `UApexVehicleMovementComponent::ApplyCarSpec()` with getters for active spec, base drag, and base downforce.
+- **Tire Compounds, Wear, Thermal Window & Pit Stops (`Expansion/ApexTireAndPitComponent.h/.cpp`, `UI/ApexRaceHUDWidget.h/.cpp`):**
+  - Attached to `AApexFormulaVehicle`; models 4 compounds (`Soft`, `Medium`, `Hard`, `Wet`), load-driven wear degradation, `85–105°C` optimal operating window, combined grip push (`UApexVehicleMovementComponent::SetTireWearGripScale` / `ReapplyCombinedWheelGrip`), `80 km/h` pit speed limiter, and timed `2.4s` pit stop tire changes. Surfaced live in `UApexRaceHUDWidget::TirePitText` (`TIRE <S/M/H/W> <%> <C> | PITS <N> / IN PIT / PIT REQ`).
+- **Championship, Career & Dynamic Weather (`Expansion/ApexChampionshipSubsystem.h/.cpp`, `Graphics/ApexWeatherManager.h/.cpp`):**
+  - `UApexChampionshipSubsystem` (`UGameInstanceSubsystem`) manages the 6-round FIA points calendar (`25/18/15/12/10/8/6/4/2/1 +1 FL`), sorted standings, and career XP, budget, wins, podiums, contracts, tier progression, and car-spec unlocks.
+  - `AApexWeatherManager` adds `EnableDynamicWeatherCycle(bool, float)` and `AdvanceWeatherStage(float)` (enabled via `?DynamicWeather=1`) to evolve conditions smoothly from `Clear` through `HeavyRain` mid-race.
+
+---
+
+## 12. Physics, Rendering & Scalability Decisions
 
 1. **Deterministic High-Speed Physics:** Async physics substepping (`MaxSubstepDeltaTime = 0.008333s`, `MaxSubsteps = 6`) in `Config/DefaultEngine.ini` prevents tire/suspension integration instability at 300+ km/h Formula speeds.
 2. **Rendering Pipeline:** DX12 + SM6 with Nanite, Virtual Shadow Maps, Software Lumen, and TSR tuned for 8 GB VRAM GPUs (`r.Streaming.PoolSize = 3072`, `r.Lumen.HardwareRayTracing = False`).

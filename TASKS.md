@@ -37,7 +37,7 @@
 - [x] Track boundaries, alternating red/white curbs, runoff aprons, and 1.6 m safety barriers with collision
 - [x] Ordered sector checkpoints & start/finish line gantry triggers (`AApexCheckpoint`, `AApexTrackManager`)
 - [x] Lap counter, sector splits, anti-shortcut validation, millisecond timing, and `AApexPlayerState` sync (`UApexLapTimingComponent`)
-- [ ] Pit lane entry/exit triggers & pit speed limiter (deferred to Phase 9 Pit Stops expansion)
+- [x] Logical pit speed limiter & timed pit stop logic (`UApexTireAndPitComponent` in Phase 9; physical pit-lane box trigger volumes pending polish)
 
 ## Phase 5 — Racing System (Completed)
 - [x] Lights-out race countdown sequence (`AApexGameModeBase` 5-pod countdown + `UApexVehicleMovementComponent::SetRaceStartLocked`)
@@ -63,8 +63,8 @@
 - [x] Server-authoritative race state & vehicle replication smoothing (`AApexFormulaVehicle` `60/30 Hz` + RPCs, `AApexPlayerState`/`AApexGameStateBase` lobby & connection replication)
 - [x] Dedicated server build target & disconnect/rejoin handling (`ApexVelocityServer.Target.cs`, `PostLogin`/`Logout` host promotion & non-blocking finish, `ApexMultiplayerTests.cpp`)
 
-## Phase 9 — Expansion
-- [ ] Six international-inspired motorsport circuits
-- [ ] Multiple Formula car specs/liveries
-- [ ] Championship & Career progression modes
-- [ ] Pit stops, compound tire wear/temperature, and dynamic weather
+## Phase 9 — Expansion (Completed)
+- [x] Six international-inspired motorsport circuits (`UApexCircuitCatalog`, `AApexTrackSpline::LoadCircuitLayout`, `?Circuit=<Name>` URL option: `Silverhurst`, `MonteRiviera`, `MonzaAutodromo`, `ArdennesSpa`, `SuzukaFigure`, `YasMarinaHarbour`)
+- [x] Multiple Formula car specs/liveries (`UApexCarCatalog` — 5 specs: `ApexV6Standard`, `ApexV6LowDrag`, `ApexV6HighDownforce`, `ApexV6LightHybrid`, `ApexV6Endurance` + `UApexVehicleMovementComponent::ApplyCarSpec`)
+- [x] Championship & Career progression modes (`UApexChampionshipSubsystem` — 6-round FIA points `25/18/15/12/10/8/6/4/2/1 +1 FL`, standings sorting, career XP/budget/wins/podiums/contracts/tier/car unlocks)
+- [x] Pit stops, compound tire wear/temperature, and dynamic weather (`UApexTireAndPitComponent` `Soft`/`Medium`/`Hard`/`Wet` compounds, `85–105°C` thermal window, `80 km/h` pit limiter, `2.4s` pit stop, `TirePitText` HUD readout, `AApexWeatherManager::EnableDynamicWeatherCycle` / `?DynamicWeather=1`, `ApexExpansionTests.cpp`)

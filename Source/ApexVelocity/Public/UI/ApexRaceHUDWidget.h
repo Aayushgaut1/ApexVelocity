@@ -115,6 +115,9 @@ private:
 	TObjectPtr<UTextBlock> GForceText;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> TirePitText;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UApexTrackMinimapWidget> TrackMinimap;
 
 	float StewardBannerTimer = 0.0f;
