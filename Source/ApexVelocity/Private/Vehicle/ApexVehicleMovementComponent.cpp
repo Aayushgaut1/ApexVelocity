@@ -51,41 +51,40 @@ void UApexVehicleMovementComponent::ConfigureFormulaPowertrain()
 {
 	bMechanicalSimEnabled = true;
 
-	// High-revving Formula V6 Hybrid torque profile (4,000 - 15,000 RPM)
-	EngineSetup.EngineIdleRPM = 4000.0f;
+	// High-revving Formula V6 Hybrid torque profile (4,200 - 15,000 RPM) calibrated for ~2.5s 0-100, ~335-355 km/h top speed
+	EngineSetup.EngineIdleRPM = 4200.0f;
 	EngineSetup.MaxRPM = 15000.0f;
-	EngineSetup.MaxTorque = 1150.0f;
-	EngineSetup.EngineBrakeEffect = 0.22f;
-	EngineSetup.EngineRevUpMOI = 1.1f;
-	EngineSetup.EngineRevDownRate = 3800.0f;
+	EngineSetup.MaxTorque = 880.0f;
+	EngineSetup.EngineBrakeEffect = 0.25f;
+	EngineSetup.EngineRevUpMOI = 0.60f;
+	EngineSetup.EngineRevDownRate = 4800.0f;
 
 	if (FRichCurve* TorqueCurve = EngineSetup.TorqueCurve.GetRichCurve())
 	{
 		TorqueCurve->Reset();
-		// Smooth Formula torque curve for explosive launch without premature rev-limiter bounce
-		TorqueCurve->AddKey(0.0f, 0.72f);
-		TorqueCurve->AddKey(4000.0f, 0.90f);
-		TorqueCurve->AddKey(7500.0f, 0.98f);
-		TorqueCurve->AddKey(10500.0f, 1.00f);
-		TorqueCurve->AddKey(13500.0f, 0.98f);
-		TorqueCurve->AddKey(14600.0f, 0.90f);
-		TorqueCurve->AddKey(15000.0f, 0.78f);
+		TorqueCurve->AddKey(0.0f, 0.78f);
+		TorqueCurve->AddKey(4500.0f, 0.92f);
+		TorqueCurve->AddKey(8000.0f, 1.00f);
+		TorqueCurve->AddKey(11500.0f, 1.00f);
+		TorqueCurve->AddKey(13500.0f, 0.96f);
+		TorqueCurve->AddKey(14600.0f, 0.88f);
+		TorqueCurve->AddKey(15000.0f, 0.72f);
 	}
 
 	// Rear-wheel drive differential
 	DifferentialSetup.DifferentialType = EVehicleDifferential::RearWheelDrive;
 	DifferentialSetup.FrontRearSplit = 1.0f;
 
-	// 8-speed seamless-shift sequential transmission (Automatic by default, manual E/Q paddles always override)
+	// 8-speed seamless-shift sequential F1 transmission (G1 ~117 km/h -> G8 ~357 km/h)
 	TransmissionSetup.bUseAutomaticGears = true;
 	TransmissionSetup.bUseAutoReverse = true;
-	TransmissionSetup.FinalRatio = 3.85f;
-	TransmissionSetup.ForwardGearRatios = { 3.95f, 3.05f, 2.42f, 1.98f, 1.65f, 1.40f, 1.20f, 1.04f };
-	TransmissionSetup.ReverseGearRatios = { 3.60f };
-	TransmissionSetup.ChangeUpRPM = 14000.0f;
-	TransmissionSetup.ChangeDownRPM = 7400.0f;
-	TransmissionSetup.GearChangeTime = 0.03f;
-	TransmissionSetup.TransmissionEfficiency = 0.95f;
+	TransmissionSetup.FinalRatio = 4.35f;
+	TransmissionSetup.ForwardGearRatios = { 3.35f, 2.58f, 2.10f, 1.78f, 1.54f, 1.36f, 1.22f, 1.10f };
+	TransmissionSetup.ReverseGearRatios = { 3.55f };
+	TransmissionSetup.ChangeUpRPM = 13600.0f;
+	TransmissionSetup.ChangeDownRPM = 8200.0f;
+	TransmissionSetup.GearChangeTime = 0.025f;
+	TransmissionSetup.TransmissionEfficiency = 0.96f;
 }
 
 void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
@@ -98,23 +97,24 @@ void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
 		// Note: ChaosVehicles evaluates SteeringCurve vs speed in MPH
 		SteerCurve->Reset();
 		SteerCurve->AddKey(0.0f, 1.00f);
-		SteerCurve->AddKey(35.0f, 0.75f);
-		SteerCurve->AddKey(75.0f, 0.50f);
-		SteerCurve->AddKey(125.0f, 0.34f);
-		SteerCurve->AddKey(190.0f, 0.24f);
+		SteerCurve->AddKey(30.0f, 0.78f);
+		SteerCurve->AddKey(70.0f, 0.48f);
+		SteerCurve->AddKey(120.0f, 0.30f);
+		SteerCurve->AddKey(180.0f, 0.21f);
+		SteerCurve->AddKey(225.0f, 0.17f);
 	}
 
-	// Smooth, predictable keyboard & controller steering response
-	ThrottleInputRate.RiseRate = 10.0f;
-	ThrottleInputRate.FallRate = 14.0f;
+	// Razor-sharp responsive Formula throttle, carbon braking & speed-progressive steering
+	ThrottleInputRate.RiseRate = 12.0f;
+	ThrottleInputRate.FallRate = 16.0f;
 	ThrottleInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	BrakeInputRate.RiseRate = 12.0f;
-	BrakeInputRate.FallRate = 16.0f;
+	BrakeInputRate.RiseRate = 14.0f;
+	BrakeInputRate.FallRate = 18.0f;
 	BrakeInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	SteeringInputRate.RiseRate = 3.2f;
-	SteeringInputRate.FallRate = 8.5f;
+	SteeringInputRate.RiseRate = 5.2f;
+	SteeringInputRate.FallRate = 11.5f;
 	SteeringInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 }
 
@@ -257,7 +257,7 @@ void UApexVehicleMovementComponent::ReapplyCombinedWheelGrip()
 	{
 		if (UChaosVehicleWheel* Wheel = Wheels[Index])
 		{
-			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 6.0f : 6.8f;
+			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 6.6f : 7.6f;
 			Wheel->FrictionForceMultiplier = BaseFriction * Combined;
 		}
 	}

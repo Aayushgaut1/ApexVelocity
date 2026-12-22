@@ -7,14 +7,14 @@ UApexFormulaWheelBase::UApexFormulaWheelBase(const FObjectInitializer& ObjectIni
 	WheelRadius = 36.0f;
 	SuspensionAxis = FVector(0.0f, 0.0f, -1.0f);
 	SuspensionForceOffset = FVector::ZeroVector;
-	SuspensionMaxRaise = 6.5f;
-	SuspensionMaxDrop = 6.5f;
-	SuspensionDampingRatio = 0.65f;
+	SuspensionMaxRaise = 5.5f;
+	SuspensionMaxDrop = 5.5f;
+	SuspensionDampingRatio = 0.72f;
 	SuspensionSmoothing = 2;
 	WheelLoadRatio = 1.0f;
 
-	SlipThreshold = 80.0f;
-	SkidThreshold = 80.0f;
+	SlipThreshold = 155.0f;
+	SkidThreshold = 140.0f;
 	MaxWheelspinRotation = 45.0f;
 
 	bABSEnabled = true;
@@ -34,11 +34,11 @@ void UApexFormulaWheelBase::ConfigureFormulaSlickSlipCurve(float PeakLateralForc
 	Curve->Reset();
 	// Slip angle (degrees) vs lateral cornering force (Newtons before friction circle clip)
 	Curve->AddKey(0.0f, 0.0f);
-	Curve->AddKey(2.5f, PeakLateralForceNewtons * 0.48f);
-	Curve->AddKey(6.0f, PeakLateralForceNewtons * 0.90f);
-	Curve->AddKey(9.5f, PeakLateralForceNewtons);
-	Curve->AddKey(15.0f, PeakLateralForceNewtons * 0.88f);
-	Curve->AddKey(25.0f, PeakLateralForceNewtons * 0.72f);
+	Curve->AddKey(2.0f, PeakLateralForceNewtons * 0.52f);
+	Curve->AddKey(5.0f, PeakLateralForceNewtons * 0.92f);
+	Curve->AddKey(7.5f, PeakLateralForceNewtons);
+	Curve->AddKey(12.5f, PeakLateralForceNewtons * 0.89f);
+	Curve->AddKey(22.0f, PeakLateralForceNewtons * 0.74f);
 }
 
 UApexFormulaFrontWheel::UApexFormulaFrontWheel(const FObjectInitializer& ObjectInitializer)
@@ -49,23 +49,23 @@ UApexFormulaFrontWheel::UApexFormulaFrontWheel(const FObjectInitializer& ObjectI
 	WheelMass = 10.5f;
 
 	bAffectedBySteering = true;
-	MaxSteerAngle = 22.0f;
+	MaxSteerAngle = 25.0f;
 
 	bAffectedByBrake = true;
-	MaxBrakeTorque = 5600.0f;
+	MaxBrakeTorque = 6384.0f;
 	bAffectedByHandbrake = false;
 	MaxHandBrakeTorque = 0.0f;
 	bAffectedByEngine = false;
 
-	CorneringStiffness = 2000.0f;
-	FrictionForceMultiplier = 6.0f;
+	CorneringStiffness = 2800.0f;
+	FrictionForceMultiplier = 6.6f;
 	SideSlipModifier = 1.0f;
 
-	SpringRate = 520.0f;
-	SpringPreload = 150.0f;
-	RollbarScaling = 0.40f;
+	SpringRate = 620.0f;
+	SpringPreload = 165.0f;
+	RollbarScaling = 0.48f;
 
-	ConfigureFormulaSlickSlipCurve(14000.0f);
+	ConfigureFormulaSlickSlipCurve(16500.0f);
 }
 
 UApexFormulaRearWheel::UApexFormulaRearWheel(const FObjectInitializer& ObjectInitializer)
@@ -79,19 +79,19 @@ UApexFormulaRearWheel::UApexFormulaRearWheel(const FObjectInitializer& ObjectIni
 	MaxSteerAngle = 0.0f;
 
 	bAffectedByBrake = true;
-	MaxBrakeTorque = 4400.0f;
+	MaxBrakeTorque = 4816.0f;
 	bAffectedByHandbrake = true;
 	MaxHandBrakeTorque = 6000.0f;
 	bAffectedByEngine = true;
 	bTractionControlEnabled = true;
 
-	CorneringStiffness = 2300.0f;
-	FrictionForceMultiplier = 6.8f;
+	CorneringStiffness = 3400.0f;
+	FrictionForceMultiplier = 7.6f;
 	SideSlipModifier = 1.0f;
 
-	SpringRate = 580.0f;
-	SpringPreload = 170.0f;
-	RollbarScaling = 0.35f;
+	SpringRate = 680.0f;
+	SpringPreload = 185.0f;
+	RollbarScaling = 0.42f;
 
-	ConfigureFormulaSlickSlipCurve(16000.0f);
+	ConfigureFormulaSlickSlipCurve(19500.0f);
 }

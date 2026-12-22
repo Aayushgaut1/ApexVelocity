@@ -96,12 +96,12 @@ void AApexFormulaVehicle::SetupCameraRig()
 {
 	USkeletalMeshComponent* RootMesh = GetMesh();
 
-	// 1. Broadcast T-Cam (roll hoop POV cleanly above Halo, helmet & steering front wheels)
+	// 1. Broadcast T-Cam (roll hoop POV cleanly above new airbox, Halo, helmet & front wheels)
 	TCamSpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("TCamSpringArm"));
 	TCamSpringArm->SetupAttachment(RootMesh);
-	TCamSpringArm->SetRelativeLocation(FVector(-24.0f, 0.0f, 130.0f));
+	TCamSpringArm->SetRelativeLocation(FVector(-26.0f, 0.0f, 134.0f));
 	TCamSpringArm->TargetArmLength = 20.0f;
-	TCamSpringArm->SetRelativeRotation(FRotator(-14.0f, 0.0f, 0.0f));
+	TCamSpringArm->SetRelativeRotation(FRotator(-13.5f, 0.0f, 0.0f));
 	TCamSpringArm->bDoCollisionTest = false;
 	TCamSpringArm->bEnableCameraLag = false;
 
@@ -233,16 +233,40 @@ void AApexFormulaVehicle::ServerRequestResetVehicle_Implementation()
 
 void AApexFormulaVehicle::UpdateChaseCameraFOV(float DeltaSeconds)
 {
-	if (!ChaseCamera || CurrentCameraMode != EApexCameraMode::Chase || bIsLookingBack)
+	if (bIsLookingBack)
 	{
 		return;
 	}
 
 	const UApexVehicleMovementComponent* ApexMovement = GetApexMovement();
-	const float SpeedKMH = ApexMovement ? ApexMovement->GetSpeedKMH() : 0.0f;
-	const float SpeedAlpha = FMath::Clamp(SpeedKMH / FMath::Max(1.0f, ChaseMaxFOVSpeedKMH), 0.0f, 1.0f);
-	const float TargetFOV = FMath::Lerp(ChaseBaseFOV, ChaseMaxSpeedFOV, SpeedAlpha);
-	ChaseCamera->SetFieldOfView(FMath::FInterpTo(ChaseCamera->FieldOfView, TargetFOV, DeltaSeconds, 6.0f));
+	if (!ApexMovement)
+	{
+		return;
+	}
+
+	const FApexVehicleTelemetry Tele = ApexMovement->GetVehicleTelemetry();
+	const float SpeedAlpha = FMath::Clamp(Tele.SpeedKMH / FMath::Max(1.0f, ChaseMaxFOVSpeedKMH), 0.0f, 1.0f);
+	const float HighSpeedShake = (Tele.SpeedKMH > 250.0f)
+		? FMath::Sin(GetWorld() ? GetWorld()->GetTimeSeconds() * 54.0f : 0.0f) * 0.45f * FMath::Clamp((Tele.SpeedKMH - 250.0f) / 100.0f, 0.0f, 1.0f)
+		: 0.0f;
+
+	if (ChaseCamera && ChaseSpringArm && CurrentCameraMode == EApexCameraMode::Chase)
+	{
+		const float TargetFOV = FMath::Lerp(ChaseBaseFOV, ChaseMaxSpeedFOV, FMath::Pow(SpeedAlpha, 0.85f));
+		ChaseCamera->SetFieldOfView(FMath::FInterpTo(ChaseCamera->FieldOfView, TargetFOV, DeltaSeconds, 7.0f));
+
+		const float LateralSway = FMath::Clamp(-Tele.LateralG * 4.2f, -14.0f, 14.0f);
+		const float LongitudinalPull = FMath::Clamp(Tele.LongitudinalG * 3.5f, -9.0f, 9.0f);
+		const FVector TargetSocketOffset(LongitudinalPull, LateralSway, 34.0f + HighSpeedShake);
+		ChaseSpringArm->SocketOffset = FMath::VInterpTo(ChaseSpringArm->SocketOffset, TargetSocketOffset, DeltaSeconds, 9.0f);
+	}
+	else if (CockpitCamera && CurrentCameraMode == EApexCameraMode::Cockpit)
+	{
+		const float TargetHeadY = FMath::Clamp(Tele.LateralG * 1.1f, -3.2f, 3.2f);
+		const float TargetHeadX = FMath::Clamp(-Tele.LongitudinalG * 1.2f, -3.0f, 3.0f);
+		const FVector TargetLoc(TargetHeadX, TargetHeadY, 84.5f + HighSpeedShake * 0.65f);
+		CockpitCamera->SetRelativeLocation(FMath::VInterpTo(CockpitCamera->GetRelativeLocation(), TargetLoc, DeltaSeconds, 12.0f));
+	}
 }
 
 void AApexFormulaVehicle::NotifyControllerChanged()

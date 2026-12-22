@@ -6,6 +6,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Expansion/ApexExpansionTypes.h"
+#include "Expansion/ApexTireAndPitComponent.h"
 #include "Graphics/ApexWeatherManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -16,18 +18,42 @@
 
 namespace
 {
-	FLinearColor GetTeamLiveryColor(int32 TeamIndex)
+	struct FTeamLiveryPalette
 	{
-		static const FLinearColor TeamColors[] =
+		FLinearColor Primary;
+		FLinearColor Accent;
+	};
+
+	FTeamLiveryPalette GetTeamLiveryPalette(int32 TeamIndex)
+	{
+		static const FTeamLiveryPalette Palettes[] =
 		{
-			FLinearColor(0.78f, 0.03f, 0.05f, 1.0f), // 0: Apex Scuderia Crimson
-			FLinearColor(0.02f, 0.58f, 0.78f, 1.0f), // 1: Volt Teal / Cyan
-			FLinearColor(0.02f, 0.28f, 0.16f, 1.0f), // 2: British Racing Emerald
-			FLinearColor(0.92f, 0.34f, 0.02f, 1.0f), // 3: Solar Papaya Orange
-			FLinearColor(0.05f, 0.16f, 0.62f, 1.0f), // 4: Royal Cobalt Blue
-			FLinearColor(0.68f, 0.71f, 0.76f, 1.0f)  // 5: Silver Arrow Metallic
+			// 0: Hero Obsidian Carbon & Silver Arrow / Electric Teal (inspired by W15 reference photo)
+			{ FLinearColor(0.048f, 0.052f, 0.062f, 1.0f), FLinearColor(0.02f, 0.74f, 0.65f, 1.0f) },
+			// 1: Scuderia Crimson & White
+			{ FLinearColor(0.78f, 0.03f, 0.05f, 1.0f),   FLinearColor(0.95f, 0.96f, 0.98f, 1.0f) },
+			// 2: Solar Papaya & Ice Cyan
+			{ FLinearColor(0.92f, 0.32f, 0.02f, 1.0f),   FLinearColor(0.05f, 0.72f, 0.92f, 1.0f) },
+			// 3: British Racing Emerald & Lime
+			{ FLinearColor(0.02f, 0.28f, 0.16f, 1.0f),   FLinearColor(0.62f, 0.95f, 0.18f, 1.0f) },
+			// 4: Royal Cobalt & Liquid Silver
+			{ FLinearColor(0.05f, 0.16f, 0.62f, 1.0f),   FLinearColor(0.84f, 0.88f, 0.94f, 1.0f) },
+			// 5: Liquid Silver & Volt Teal
+			{ FLinearColor(0.62f, 0.66f, 0.72f, 1.0f),   FLinearColor(0.02f, 0.72f, 0.78f, 1.0f) }
 		};
-		return TeamColors[FMath::Abs(TeamIndex) % UE_ARRAY_COUNT(TeamColors)];
+		return Palettes[FMath::Abs(TeamIndex) % UE_ARRAY_COUNT(Palettes)];
+	}
+
+	FLinearColor GetTireCompoundColor(EApexTireCompound Compound)
+	{
+		switch (Compound)
+		{
+		case EApexTireCompound::Soft:   return FLinearColor(0.92f, 0.08f, 0.08f, 1.0f);
+		case EApexTireCompound::Medium: return FLinearColor(0.96f, 0.80f, 0.06f, 1.0f);
+		case EApexTireCompound::Hard:   return FLinearColor(0.92f, 0.94f, 0.97f, 1.0f);
+		case EApexTireCompound::Wet:    return FLinearColor(0.08f, 0.56f, 0.98f, 1.0f);
+		}
+		return FLinearColor(0.92f, 0.94f, 0.97f, 1.0f);
 	}
 }
 
@@ -107,6 +133,12 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 		BrakeHeatMID = UMaterialInstanceDynamic::Create(DiscMat, this);
 		BrakeHeatMID->SetScalarParameterValue(TEXT("BrakeHeatGlow"), 0.0f);
 	}
+	UMaterialInterface* TireAccentMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ApexVelocity/Materials/M_ApexTireAccent.M_ApexTireAccent"));
+	if (TireAccentMat)
+	{
+		WheelAccentMID = UMaterialInstanceDynamic::Create(TireAccentMat, this);
+		WheelAccentMID->SetVectorParameterValue(TEXT("CompoundColor"), FLinearColor(0.92f, 0.94f, 0.97f, 1.0f));
+	}
 
 	WheelHubPivots.Reset();
 	WheelHubBaseOffsets.Reset();
@@ -144,6 +176,10 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 		if (WheelMeshAsset)
 		{
 			WheelComp->SetStaticMesh(WheelMeshAsset);
+		}
+		if (WheelAccentMID)
+		{
+			WheelComp->SetMaterial(2, WheelAccentMID);
 		}
 		WheelComp->RegisterComponent();
 		WheelVisualMeshes.Add(WheelComp);
@@ -186,6 +222,26 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 
 	UStaticMesh* BodyMeshAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/ApexVelocity/Meshes/SM_ApexFormulaBody.SM_ApexFormulaBody"));
 	ChassisBodyMesh = CreateChassisMesh(ChassisVisualPivot, TEXT("FormulaBodyworkMesh"), BodyMeshAsset, FVector::ZeroVector);
+
+	// 8 Dynamically Articulated Double-Wishbone Suspension Arms (FL/FR/RL/RR x Upper/Lower)
+	UStaticMesh* SuspArmAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/ApexVelocity/Meshes/SM_ApexSuspensionArm.SM_ApexSuspensionArm"));
+	SuspensionArmMeshes.Reset();
+	SuspensionInboardMounts =
+	{
+		FVector( 152.0f, -19.0f, 38.0f), FVector( 172.0f, -17.0f, 25.0f), // FL Upper, Lower
+		FVector( 152.0f,  19.0f, 38.0f), FVector( 172.0f,  17.0f, 25.0f), // FR Upper, Lower
+		FVector(-146.0f, -21.0f, 36.0f), FVector(-166.0f, -19.0f, 24.0f), // RL Upper, Lower
+		FVector(-146.0f,  21.0f, 36.0f), FVector(-166.0f,  19.0f, 24.0f)  // RR Upper, Lower
+	};
+	for (int32 ArmIdx = 0; ArmIdx < SuspensionInboardMounts.Num(); ++ArmIdx)
+	{
+		UStaticMeshComponent* ArmComp = CreateChassisMesh(
+			ChassisVisualPivot,
+			*FString::Printf(TEXT("SuspensionArm_%d"), ArmIdx),
+			SuspArmAsset,
+			SuspensionInboardMounts[ArmIdx]);
+		SuspensionArmMeshes.Add(ArmComp);
+	}
 
 	// Cockpit Formula Steering Wheel + Column Pivot (faces driver along -X, tilted -14 deg toward driver eyes)
 	SteeringWheelPivot = NewObject<USceneComponent>(Vehicle, TEXT("SteeringWheelPivot"));
@@ -276,11 +332,19 @@ void UApexVehicleVisualsComponent::ApplyTeamLivery(int32 TeamIndex)
 			LiveryMID = UMaterialInstanceDynamic::Create(LiveryMat, this);
 		}
 	}
+	if (!AccentMID)
+	{
+		UMaterialInterface* AccentMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ApexVelocity/Materials/M_ApexCarAccent.M_ApexCarAccent"));
+		if (AccentMat)
+		{
+			AccentMID = UMaterialInstanceDynamic::Create(AccentMat, this);
+		}
+	}
 
-	const FLinearColor TeamColor = GetTeamLiveryColor(CurrentTeamIndex);
+	const FTeamLiveryPalette Palette = GetTeamLiveryPalette(CurrentTeamIndex);
 	if (LiveryMID)
 	{
-		LiveryMID->SetVectorParameterValue(TEXT("PrimaryColor"), TeamColor);
+		LiveryMID->SetVectorParameterValue(TEXT("PrimaryColor"), Palette.Primary);
 		ChassisBodyMesh->SetMaterial(0, LiveryMID);
 		if (DriverHelmetMesh)
 		{
@@ -289,6 +353,18 @@ void UApexVehicleVisualsComponent::ApplyTeamLivery(int32 TeamIndex)
 		if (RearWingFlapMesh)
 		{
 			RearWingFlapMesh->SetMaterial(0, LiveryMID);
+		}
+	}
+	if (AccentMID)
+	{
+		AccentMID->SetVectorParameterValue(TEXT("AccentColor"), Palette.Accent);
+		if (ChassisBodyMesh->GetNumMaterials() > 3)
+		{
+			ChassisBodyMesh->SetMaterial(3, AccentMID);
+		}
+		if (RearWingFlapMesh && RearWingFlapMesh->GetNumMaterials() > 1)
+		{
+			RearWingFlapMesh->SetMaterial(1, AccentMID);
 		}
 	}
 }
@@ -520,16 +596,26 @@ void UApexVehicleVisualsComponent::ApplyWheelAndSteeringAnimations(
 		SteeringLEDMID->SetScalarParameterValue(TEXT("EmissiveStrength"), LEDStrength);
 	}
 
-	// 4. Subtle sprung chassis suspension pitch (brake dive / launch squat), cornering roll & downforce heave
-	const float TargetRoll = FMath::Clamp(-LateralG * 0.55f - SteerNormalized * 0.65f, -1.6f, 1.6f);
-	const float TargetPitch = FMath::Clamp(LongitudinalG * 0.50f, -1.2f, 1.2f);
-	const float TargetHeave = FMath::Clamp(-SpeedKMH * 0.006f, -1.8f, 0.0f);
+	// 4. Sprung chassis suspension pitch (brake dive / launch squat), cornering roll, curb heave & aero compression
+	const float AvgFrontSusp = 0.5f * (CachedWheelSuspCm[0] + CachedWheelSuspCm[1]);
+	const float AvgRearSusp = 0.5f * (CachedWheelSuspCm[2] + CachedWheelSuspCm[3]);
+	const float AvgSusp = 0.5f * (AvgFrontSusp + AvgRearSusp);
+	const float SpeedRatio = FMath::Clamp(SpeedKMH / 335.0f, 0.0f, 1.1f);
+	const float AeroSquatCm = -2.2f * SpeedRatio * SpeedRatio;
+	const float CurbPitchDeg = FMath::Clamp((AvgRearSusp - AvgFrontSusp) * 0.14f, -0.8f, 0.8f);
+	const float PlankVibrationCm = (SpeedKMH > 255.0f)
+		? (FMath::Sin(RainLightBlinkTimer * 68.0f) * 0.18f * FMath::Clamp((SpeedKMH - 255.0f) / 90.0f, 0.0f, 1.0f))
+		: 0.0f;
+
+	const float TargetRoll = FMath::Clamp(-LateralG * 0.42f - SteerNormalized * 0.55f, -1.5f, 1.5f);
+	const float TargetPitch = FMath::Clamp(LongitudinalG * 0.48f + CurbPitchDeg - SpeedRatio * SpeedRatio * 0.45f, -1.6f, 1.4f);
+	const float TargetHeave = FMath::Clamp(AeroSquatCm + AvgSusp * 0.25f + PlankVibrationCm, -3.2f, 2.0f);
 
 	if (DeltaTime > 0.0f)
 	{
-		CurrentChassisRollDeg = FMath::FInterpTo(CurrentChassisRollDeg, TargetRoll, DeltaTime, 12.0f);
-		CurrentChassisPitchDeg = FMath::FInterpTo(CurrentChassisPitchDeg, TargetPitch, DeltaTime, 12.0f);
-		CurrentChassisHeaveCm = FMath::FInterpTo(CurrentChassisHeaveCm, TargetHeave, DeltaTime, 10.0f);
+		CurrentChassisRollDeg = FMath::FInterpTo(CurrentChassisRollDeg, TargetRoll, DeltaTime, 14.0f);
+		CurrentChassisPitchDeg = FMath::FInterpTo(CurrentChassisPitchDeg, TargetPitch, DeltaTime, 14.0f);
+		CurrentChassisHeaveCm = FMath::FInterpTo(CurrentChassisHeaveCm, TargetHeave, DeltaTime, 16.0f);
 	}
 	else
 	{
@@ -542,6 +628,54 @@ void UApexVehicleVisualsComponent::ApplyWheelAndSteeringAnimations(
 	{
 		ChassisVisualPivot->SetRelativeLocation(FVector(0.0f, 0.0f, CurrentChassisHeaveCm));
 		ChassisVisualPivot->SetRelativeRotation(FRotator(CurrentChassisPitchDeg, 0.0f, CurrentChassisRollDeg));
+
+		// 5. Real-time articulated double-wishbone suspension arms aimed at each live moving wheel hub!
+		const FTransform ChassisWorldXf = ChassisVisualPivot->GetComponentTransform();
+		for (int32 i = 0; i < 4 && i < WheelHubPivots.Num(); ++i)
+		{
+			if (!WheelHubPivots[i])
+			{
+				continue;
+			}
+			const FVector HubLocal = ChassisWorldXf.InverseTransformPosition(WheelHubPivots[i]->GetComponentLocation());
+			const float InboardYShift = (i == 0 || i == 2) ? 11.0f : -11.0f;
+			const FVector Targets[2] =
+			{
+				HubLocal + FVector(0.0f, InboardYShift, 6.0f),
+				HubLocal + FVector(0.0f, InboardYShift, -7.5f)
+			};
+			for (int32 u = 0; u < 2; ++u)
+			{
+				const int32 ArmIdx = i * 2 + u;
+				if (!SuspensionArmMeshes.IsValidIndex(ArmIdx) || !SuspensionArmMeshes[ArmIdx] || !SuspensionInboardMounts.IsValidIndex(ArmIdx))
+				{
+					continue;
+				}
+				const FVector Start = SuspensionInboardMounts[ArmIdx];
+				const FVector Delta = Targets[u] - Start;
+				const float Dist = Delta.Size();
+				if (Dist > 2.0f)
+				{
+					SuspensionArmMeshes[ArmIdx]->SetRelativeLocation(Start);
+					SuspensionArmMeshes[ArmIdx]->SetRelativeRotation(FRotationMatrix::MakeFromX(Delta / Dist).Rotator());
+					SuspensionArmMeshes[ArmIdx]->SetRelativeScale3D(FVector(Dist / 100.0f, 1.0f, 1.0f));
+				}
+			}
+		}
+	}
+
+	// 6. Sync P-Zero tire sidewall ring color with active compound (Soft/Medium/Hard/Wet)
+	if (Vehicle && WheelAccentMID)
+	{
+		if (const UApexTireAndPitComponent* TirePit = Vehicle->GetTireAndPitComponent())
+		{
+			const int32 CompoundIdx = static_cast<int32>(TirePit->GetCurrentCompound());
+			if (CompoundIdx != CachedTireCompoundIdx)
+			{
+				CachedTireCompoundIdx = CompoundIdx;
+				WheelAccentMID->SetVectorParameterValue(TEXT("CompoundColor"), GetTireCompoundColor(TirePit->GetCurrentCompound()));
+			}
+		}
 	}
 }
 

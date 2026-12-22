@@ -174,19 +174,19 @@ public:
 protected:
 	/** Base aerodynamic drag coefficient with DRS closed. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.05"))
-	float BaseDragCoefficient = 0.78f;
+	float BaseDragCoefficient = 0.62f;
 
 	/** Reduced drag coefficient with DRS wing flap open. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.05"))
-	float DRSDragCoefficient = 0.54f;
+	float DRSDragCoefficient = 0.42f;
 
 	/** Base chassis downforce coefficient with DRS closed. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.0"))
-	float BaseDownforceCoefficient = 2.65f;
+	float BaseDownforceCoefficient = 3.25f;
 
 	/** Reduced chassis downforce coefficient with DRS open. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.0"))
-	float DRSDownforceCoefficient = 2.05f;
+	float DRSDownforceCoefficient = 2.40f;
 
 	/** Minimum forward speed (km/h) required to activate DRS. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Aero", meta = (ClampMin = "0.0"))
@@ -194,11 +194,11 @@ protected:
 
 	/** Combined total brake torque capacity per wheel pair before bias split (Nm). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|Brakes", meta = (ClampMin = "500.0"))
-	float TotalAxleBrakeTorque = 10000.0f;
+	float TotalAxleBrakeTorque = 11200.0f;
 
 	/** Fraction of braking torque sent to the front axle [0.48 .. 0.64]. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Apex|Brakes", meta = (ClampMin = "0.48", ClampMax = "0.64"))
-	float FrontBrakeBias = 0.56f;
+	float FrontBrakeBias = 0.57f;
 
 private:
 	void ConfigureFormulaChassisAndAero();

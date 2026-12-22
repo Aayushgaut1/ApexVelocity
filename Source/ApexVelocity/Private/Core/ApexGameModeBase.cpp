@@ -134,6 +134,29 @@ void AApexGameModeBase::StartPlay()
 		if (bOverrideCircuitLayout && TrackManager->GetTrackSpline())
 		{
 			TrackManager->GetTrackSpline()->LoadCircuitLayout(SelectedCircuitId);
+
+			// Re-seat any human player already spawned by Super::StartPlay() onto the new circuit grid
+			if (UWorld* World = GetWorld())
+			{
+				int32 ReseatSlot = 0;
+				for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+				{
+					if (APlayerController* PC = It->Get())
+					{
+						if (APawn* ExistingPawn = PC->GetPawn())
+						{
+							const FTransform GridXf = TrackManager->GetTrackSpline()->GetStartingGridTransform(ReseatSlot++);
+							ExistingPawn->SetActorTransform(GridXf, false, nullptr, ETeleportType::TeleportPhysics);
+							if (UPrimitiveComponent* RootPrim = Cast<UPrimitiveComponent>(ExistingPawn->GetRootComponent()))
+							{
+								RootPrim->SetPhysicsLinearVelocity(FVector::ZeroVector);
+								RootPrim->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+							}
+						}
+					}
+				}
+				NextGridSlotIndex = FMath::Max(NextGridSlotIndex, ReseatSlot);
+			}
 		}
 		if (!bStartInLobbyMode && AIOpponentCount > 0)
 		{

@@ -127,7 +127,19 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> WheelVisualMeshes;
 
 	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> SuspensionArmMeshes;
+
+	UPROPERTY(Transient)
+	TArray<FVector> SuspensionInboardMounts;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> LiveryMID;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> AccentMID;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> WheelAccentMID;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> HelmetLiveryMID;
@@ -165,6 +177,7 @@ private:
 	float CurrentChassisHeaveCm = 0.0f;
 	float RainLightBlinkTimer = 0.0f;
 	float SyntheticWheelSpinDeg = 0.0f;
+	int32 CachedTireCompoundIdx = -1;
 	float CachedWheelSteerDeg[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	float CachedWheelSpinDeg[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	float CachedWheelSuspCm[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
