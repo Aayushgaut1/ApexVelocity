@@ -6,6 +6,7 @@
 #include "ApexRaceHUDWidget.generated.h"
 
 class AApexGameStateBase;
+class UApexTrackMinimapWidget;
 class UBorder;
 class UHorizontalBox;
 class UProgressBar;
@@ -38,6 +39,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Apex|UI")
 	FString GetDisplayedSpeedText() const;
+
+	UFUNCTION(BlueprintPure, Category = "Apex|UI")
+	UApexTrackMinimapWidget* GetTrackMinimap() const { return TrackMinimap; }
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -109,6 +113,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> GForceText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UApexTrackMinimapWidget> TrackMinimap;
 
 	float StewardBannerTimer = 0.0f;
 	float LightsOutBannerTimer = 0.0f;

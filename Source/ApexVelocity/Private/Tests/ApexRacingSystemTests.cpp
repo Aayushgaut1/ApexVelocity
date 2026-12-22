@@ -16,6 +16,7 @@
 #include "Track/ApexTrackSpline.h"
 #include "UI/ApexRaceHUDWidget.h"
 #include "UI/ApexRaceResultsWidget.h"
+#include "UI/ApexTrackMinimapWidget.h"
 #include "Vehicle/ApexFormulaVehicle.h"
 #include "Vehicle/ApexVehicleMovementComponent.h"
 
@@ -221,6 +222,14 @@ bool FApexRacingSystemLifecycleTest::RunTest(const FString& Parameters)
 		HUDWidget->ShowStewardAlert(TEXT("TRACK LIMITS WARNING"), false);
 		HUDWidget->RefreshHUDData(0.016f);
 		TestFalse(TEXT("HUD position text populated"), HUDWidget->GetDisplayedPositionText().IsEmpty());
+
+		UApexTrackMinimapWidget* Minimap = HUDWidget->GetTrackMinimap();
+		TestNotNull(TEXT("TrackMinimap embedded inside Race HUD"), Minimap);
+		if (Minimap)
+		{
+			TestTrue(TEXT("Minimap sampled closed-loop circuit spline"), Minimap->GetCachedTrackPointCount() >= 25);
+			TestEqual(TEXT("Minimap tracks both spawned cars"), Minimap->GetTrackedVehicleMarkerCount(), 2);
+		}
 	}
 
 	UApexRaceResultsWidget* ResultsWidget = CreateWidget<UApexRaceResultsWidget>(TestWorld, UApexRaceResultsWidget::StaticClass());

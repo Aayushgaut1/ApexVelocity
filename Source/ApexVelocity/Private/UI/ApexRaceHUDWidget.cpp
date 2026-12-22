@@ -17,6 +17,7 @@
 #include "Racing/ApexTrackLimitsComponent.h"
 #include "Styling/CoreStyle.h"
 #include "Track/ApexLapTimingComponent.h"
+#include "UI/ApexTrackMinimapWidget.h"
 #include "Vehicle/ApexFormulaVehicle.h"
 #include "Vehicle/ApexVehicleMovementComponent.h"
 
@@ -259,7 +260,17 @@ void UApexRaceHUDWidget::BuildWidgetTree()
 	GForceText = MakeHudText(WidgetTree, TEXT("GForceText"), TEXT("LAT 0.0G  |  LON 0.0G"), 11, MutedText);
 	TeleVBox->AddChildToVerticalBox(GForceText);
 
-	// --- 5. Bottom-Left Controls Hint ---
+	// --- 5. Bottom-Left Live Circuit Minimap ---
+	TrackMinimap = WidgetTree->ConstructWidget<UApexTrackMinimapWidget>(UApexTrackMinimapWidget::StaticClass(), TEXT("TrackMinimap"));
+	if (UCanvasPanelSlot* MapSlot = RootCanvas->AddChildToCanvas(TrackMinimap))
+	{
+		MapSlot->SetAnchors(FAnchors(0.0f, 1.0f));
+		MapSlot->SetAlignment(FVector2D(0.0f, 1.0f));
+		MapSlot->SetPosition(FVector2D(24.0f, -48.0f));
+		MapSlot->SetSize(FVector2D(220.0f, 175.0f));
+	}
+
+	// --- 6. Bottom-Left Controls Hint ---
 	UTextBlock* ControlsHint = MakeHudText(
 		WidgetTree,
 		TEXT("ControlsHint"),
@@ -308,6 +319,10 @@ void UApexRaceHUDWidget::RefreshHUDData(float DeltaTime)
 	UpdateCountdownDisplay(GS, DeltaTime);
 	UpdateTimingAndStandings(GS);
 	UpdateVehicleTelemetry();
+	if (TrackMinimap)
+	{
+		TrackMinimap->RefreshMapData();
+	}
 }
 
 void UApexRaceHUDWidget::UpdateCountdownDisplay(const AApexGameStateBase* GS, float DeltaTime)
