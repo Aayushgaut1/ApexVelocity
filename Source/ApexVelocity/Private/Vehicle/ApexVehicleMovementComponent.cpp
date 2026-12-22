@@ -284,5 +284,39 @@ FApexVehicleTelemetry UApexVehicleMovementComponent::GetVehicleTelemetry() const
 		Telemetry.bWheelSlipping |= (Status.bIsSlipping || Status.bIsSkidding);
 	}
 
+	if (const FPhysicsVehicleOutput* Output = PVehicleOutput.Get())
+	{
+		if (Output->Wheels.Num() > 0)
+		{
+			Telemetry.FrontSteerAngleDeg = Output->Wheels[0].SteeringAngle;
+		}
+	}
+
 	return Telemetry;
+}
+
+bool UApexVehicleMovementComponent::GetWheelVisualStates(TArray<FApexWheelVisualState>& OutWheelStates) const
+{
+	OutWheelStates.Reset();
+
+	const FPhysicsVehicleOutput* Output = PVehicleOutput.Get();
+	const int32 WheelCount = Output ? FMath::Min(GetNumWheels(), Output->Wheels.Num()) : 0;
+	if (WheelCount <= 0)
+	{
+		return false;
+	}
+
+	OutWheelStates.SetNum(WheelCount);
+	for (int32 Index = 0; Index < WheelCount; ++Index)
+	{
+		const FWheelsOutput& WheelOut = Output->Wheels[Index];
+		FApexWheelVisualState& Visual = OutWheelStates[Index];
+		Visual.SteerAngleDeg = WheelOut.SteeringAngle;
+		Visual.RotationAngleDeg = -FMath::RadiansToDegrees(WheelOut.AngularPosition);
+		Visual.AngularVelocity = WheelOut.AngularVelocity;
+		Visual.SuspensionOffsetCm = WheelOut.SuspensionOffset;
+		Visual.bInContact = WheelOut.InContact;
+	}
+
+	return true;
 }

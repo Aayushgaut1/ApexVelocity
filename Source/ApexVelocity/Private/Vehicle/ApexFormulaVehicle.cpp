@@ -88,12 +88,12 @@ void AApexFormulaVehicle::SetupCameraRig()
 {
 	USkeletalMeshComponent* RootMesh = GetMesh();
 
-	// 1. Broadcast T-Cam (roll hoop POV cleanly above Halo & nose cone)
+	// 1. Broadcast T-Cam (roll hoop POV cleanly above Halo, helmet & steering front wheels)
 	TCamSpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("TCamSpringArm"));
 	TCamSpringArm->SetupAttachment(RootMesh);
-	TCamSpringArm->SetRelativeLocation(FVector(-48.0f, 0.0f, 152.0f));
-	TCamSpringArm->TargetArmLength = 25.0f;
-	TCamSpringArm->SetRelativeRotation(FRotator(-10.0f, 0.0f, 0.0f));
+	TCamSpringArm->SetRelativeLocation(FVector(-24.0f, 0.0f, 130.0f));
+	TCamSpringArm->TargetArmLength = 20.0f;
+	TCamSpringArm->SetRelativeRotation(FRotator(-14.0f, 0.0f, 0.0f));
 	TCamSpringArm->bDoCollisionTest = false;
 	TCamSpringArm->bEnableCameraLag = false;
 
@@ -101,20 +101,20 @@ void AApexFormulaVehicle::SetupCameraRig()
 	TCamCamera->SetupAttachment(TCamSpringArm, USpringArmComponent::SocketName);
 	TCamCamera->SetFieldOfView(90.0f);
 
-	// 2. Cockpit / Halo POV
+	// 2. Cockpit / Halo POV (clear view of F1 Steering Wheel, OLED/LEDs & steering front tyres)
 	CockpitCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("CockpitCamera"));
 	CockpitCamera->SetupAttachment(RootMesh);
-	CockpitCamera->SetRelativeLocation(FVector(14.0f, 0.0f, 82.0f));
-	CockpitCamera->SetRelativeRotation(FRotator(-3.0f, 0.0f, 0.0f));
+	CockpitCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 84.5f));
+	CockpitCamera->SetRelativeRotation(FRotator(-20.0f, 0.0f, 0.0f));
 	CockpitCamera->SetFieldOfView(88.0f);
 
 	// 3. Trailing Chase Camera
 	ChaseSpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("ChaseSpringArm"));
 	ChaseSpringArm->SetupAttachment(RootMesh);
-	ChaseSpringArm->SetRelativeLocation(FVector(0.0f, 0.0f, 130.0f));
-	ChaseSpringArm->TargetArmLength = 440.0f;
-	ChaseSpringArm->SocketOffset = FVector(0.0f, 0.0f, 40.0f);
-	ChaseSpringArm->SetRelativeRotation(FRotator(-11.0f, 0.0f, 0.0f));
+	ChaseSpringArm->SetRelativeLocation(FVector(0.0f, 0.0f, 122.0f));
+	ChaseSpringArm->TargetArmLength = 425.0f;
+	ChaseSpringArm->SocketOffset = FVector(0.0f, 0.0f, 34.0f);
+	ChaseSpringArm->SetRelativeRotation(FRotator(-10.5f, 0.0f, 0.0f));
 	ChaseSpringArm->bDoCollisionTest = true;
 	ChaseSpringArm->bEnableCameraLag = true;
 	ChaseSpringArm->CameraLagSpeed = 14.0f;

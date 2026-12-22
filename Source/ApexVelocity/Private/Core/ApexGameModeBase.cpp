@@ -172,11 +172,42 @@ void AApexGameModeBase::Tick(float DeltaSeconds)
 	{
 		GS->SetRaceTiming(RaceStartWorldTimeSeconds, WorldTime - RaceStartWorldTimeSeconds);
 
-		if (!bVerificationScreenshotTaken && !PendingVerificationScreenshotPath.IsEmpty() && (WorldTime - RaceStartWorldTimeSeconds) >= 2.2)
+		if (!PendingVerificationScreenshotPath.IsEmpty())
 		{
-			bVerificationScreenshotTaken = true;
-			FScreenshotRequest::RequestScreenshot(PendingVerificationScreenshotPath, true, false);
-			UE_LOG(LogApexVelocity, Log, TEXT("Requested rendered verification screenshot: %s"), *PendingVerificationScreenshotPath);
+			FString CaptureCam;
+			if (FParse::Value(FCommandLine::Get(), TEXT("CaptureCam="), CaptureCam))
+			{
+				if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+				{
+					if (AApexFormulaVehicle* PlayerCar = Cast<AApexFormulaVehicle>(PC->GetPawn()))
+					{
+						if (CaptureCam.Equals(TEXT("Cockpit"), ESearchCase::IgnoreCase))
+						{
+							PlayerCar->SetCameraMode(EApexCameraMode::Cockpit);
+						}
+						else if (CaptureCam.Equals(TEXT("TCam"), ESearchCase::IgnoreCase))
+						{
+							PlayerCar->SetCameraMode(EApexCameraMode::TCam);
+						}
+
+						float CaptureSteer = 0.0f;
+						if (FParse::Value(FCommandLine::Get(), TEXT("CaptureSteer="), CaptureSteer))
+						{
+							if (UApexVehicleMovementComponent* Move = PlayerCar->GetApexMovement())
+							{
+								Move->SetSteeringInput(FMath::Clamp(CaptureSteer, -1.0f, 1.0f));
+							}
+						}
+					}
+				}
+			}
+
+			if (!bVerificationScreenshotTaken && (WorldTime - RaceStartWorldTimeSeconds) >= 2.2)
+			{
+				bVerificationScreenshotTaken = true;
+				FScreenshotRequest::RequestScreenshot(PendingVerificationScreenshotPath, true, false);
+				UE_LOG(LogApexVelocity, Log, TEXT("Requested rendered verification screenshot: %s"), *PendingVerificationScreenshotPath);
+			}
 		}
 	}
 

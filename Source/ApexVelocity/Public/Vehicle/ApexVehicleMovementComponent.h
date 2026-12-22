@@ -53,6 +53,33 @@ struct APEXVELOCITY_API FApexVehicleTelemetry
 
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	bool bWheelSlipping = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float FrontSteerAngleDeg = 0.0f;
+};
+
+/**
+ * Per-wheel live animation snapshot exported from Chaos wheel state for mesh transforms.
+ */
+USTRUCT(BlueprintType)
+struct APEXVELOCITY_API FApexWheelVisualState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float SteerAngleDeg = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float RotationAngleDeg = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float AngularVelocity = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float SuspensionOffsetCm = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bInContact = false;
 };
 
 /**
@@ -118,6 +145,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Apex|Telemetry")
 	FApexVehicleTelemetry GetVehicleTelemetry() const;
+
+	/** Reads per-wheel steer angle, rolling spin angle, and suspension travel from Chaos physics. */
+	UFUNCTION(BlueprintPure, Category = "Apex|Telemetry")
+	bool GetWheelVisualStates(TArray<FApexWheelVisualState>& OutWheelStates) const;
 
 protected:
 	/** Base aerodynamic drag coefficient with DRS closed. */

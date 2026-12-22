@@ -104,14 +104,18 @@ bool FApexGraphicsAndVFXTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("Applied Team 2 Livery"), Visuals->GetTeamLiveryIndex(), 2);
 			TestNotNull(TEXT("FormulaBodyworkMesh created"), Visuals->GetChassisBodyMesh());
 			TestNotNull(TEXT("RearWingDRSFlapMesh created"), Visuals->GetRearWingFlapMesh());
+			TestNotNull(TEXT("FormulaSteeringWheelMesh created"), Visuals->GetSteeringWheelMesh());
 
-			// High-speed DRS + braking + wheel slip -> checks flap rotation, rotor glow, sparks, tire smoke
-			Visuals->UpdateVisualsFromState(245.0f, 0.95f, true, true, 0.0f, 0.5f);
+			// High-speed DRS + braking + wheel slip + steering -> checks flap rotation, rotor glow, sparks, tire smoke, wheel spin & steering wheel
+			Visuals->UpdateVisualsFromState(245.0f, 0.95f, true, true, 0.0f, 0.5f, 0.65f, 0.92f);
 			TestTrue(TEXT("DRS flap rotated open (> 18 deg)"), Visuals->GetDRSFlapAngleDeg() > 18.0f);
 			TestTrue(TEXT("Carbon brake rotor heated (> 0.5)"), Visuals->GetBrakeHeatLevel() > 0.5f);
 			TestTrue(TEXT("Floor sparks active at > 205 km/h"), Visuals->AreSparksActive());
 			TestTrue(TEXT("Dry tire smoke active under wheel slip"), Visuals->AreTireSmokeActive());
 			TestFalse(TEXT("Rain spray off when dry"), Visuals->IsRainSprayActive());
+			TestTrue(TEXT("Tyres animated rolling spin"), FMath::Abs(Visuals->GetWheelSpinAngleDeg(0)) > 10.0f);
+			TestTrue(TEXT("Front tyres turned right"), Visuals->GetWheelSteerAngleDeg(0) > 10.0f);
+			TestTrue(TEXT("Cockpit steering wheel rotated with input"), Visuals->GetSteeringWheelRollDeg() > 40.0f);
 
 			// Wet track -> rain spray activates cleanly
 			Visuals->UpdateVisualsFromState(140.0f, 0.0f, false, false, 0.85f, 0.5f);

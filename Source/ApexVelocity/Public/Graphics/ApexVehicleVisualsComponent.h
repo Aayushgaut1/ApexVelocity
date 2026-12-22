@@ -8,11 +8,13 @@ class UMaterialInstanceDynamic;
 class UNiagaraComponent;
 class UNiagaraSystem;
 class UPointLightComponent;
+class USceneComponent;
 class UStaticMeshComponent;
 
 /**
- * Attaches sculpted Nanite Formula bodywork, animated DRS rear wing flap,
- * thermal carbon brake discs, rear rain/brake light, team liveries, and
+ * Attaches sculpted Nanite Formula bodywork, animated wheels (spin/steer/suspension),
+ * cockpit Formula steering wheel + RPM LEDs, driver helmet, animated DRS rear wing flap,
+ * steerable thermal carbon brake discs, rear rain/brake light, team liveries, and
  * Niagara tire smoke / floor sparks / rain spray emitters to AApexFormulaVehicle.
  */
 UCLASS(ClassGroup = (Graphics), meta = (BlueprintSpawnableComponent))
@@ -32,7 +34,15 @@ public:
 
 	/** Evaluates visual animations, glow shaders, and Niagara VFX for a specific telemetry state. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Graphics")
-	void UpdateVisualsFromState(float SpeedKMH, float BrakeInput, bool bDRSOpen, bool bWheelSlipping, float Wetness, float DeltaTime);
+	void UpdateVisualsFromState(
+		float SpeedKMH,
+		float BrakeInput,
+		bool bDRSOpen,
+		bool bWheelSlipping,
+		float Wetness,
+		float DeltaTime,
+		float SteerInput = 0.0f,
+		float NormalizedRPM = 0.0f);
 
 	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
 	int32 GetTeamLiveryIndex() const { return CurrentTeamIndex; }
@@ -42,6 +52,24 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
 	float GetDRSFlapAngleDeg() const { return CurrentDRSFlapAngleDeg; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
+	float GetWheelSteerAngleDeg(int32 WheelIndex) const;
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
+	float GetWheelSpinAngleDeg(int32 WheelIndex) const;
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
+	float GetWheelSuspensionOffsetCm(int32 WheelIndex) const;
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
+	float GetSteeringWheelRollDeg() const { return CurrentSteeringWheelRollDeg; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
+	float GetChassisBodyRollDeg() const { return CurrentChassisRollDeg; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
+	float GetChassisBodyPitchDeg() const { return CurrentChassisPitchDeg; }
 
 	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
 	bool AreTireSmokeActive() const { return bTireSmokeActive; }
@@ -58,17 +86,39 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
 	UStaticMeshComponent* GetRearWingFlapMesh() const { return RearWingFlapMesh; }
 
+	UFUNCTION(BlueprintPure, Category = "Apex|Graphics")
+	UStaticMeshComponent* GetSteeringWheelMesh() const { return SteeringWheelMesh; }
+
 private:
 	void BuildVisualAttachments();
+	void ApplyWheelAndSteeringAnimations(float SpeedKMH, float SteerInput, float NormalizedRPM, float LateralG, float LongitudinalG, float DeltaTime);
+
+	UPROPERTY(Transient)
+	TObjectPtr<USceneComponent> ChassisVisualPivot;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> ChassisBodyMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> DriverHelmetMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USceneComponent> SteeringWheelPivot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> SteeringWheelMesh;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> RearWingFlapMesh;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> RearRainLightMesh;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USceneComponent>> WheelHubPivots;
+
+	UPROPERTY(Transient)
+	TArray<FVector> WheelHubBaseOffsets;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> BrakeDiscMeshes;
@@ -78,6 +128,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> LiveryMID;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> HelmetLiveryMID;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> SteeringLEDMID;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> BrakeHeatMID;
@@ -103,7 +159,15 @@ private:
 	int32 CurrentTeamIndex = 0;
 	float BrakeHeatLevel = 0.0f;
 	float CurrentDRSFlapAngleDeg = 0.0f;
+	float CurrentSteeringWheelRollDeg = 0.0f;
+	float CurrentChassisRollDeg = 0.0f;
+	float CurrentChassisPitchDeg = 0.0f;
+	float CurrentChassisHeaveCm = 0.0f;
 	float RainLightBlinkTimer = 0.0f;
+	float SyntheticWheelSpinDeg = 0.0f;
+	float CachedWheelSteerDeg[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	float CachedWheelSpinDeg[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	float CachedWheelSuspCm[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	bool bTireSmokeActive = false;
 	bool bSparksActive = false;
 	bool bRainSprayActive = false;

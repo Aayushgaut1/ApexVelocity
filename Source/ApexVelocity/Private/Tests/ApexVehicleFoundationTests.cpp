@@ -17,6 +17,7 @@
 #include "Vehicle/ApexFormulaVehicle.h"
 #include "Vehicle/ApexFormulaWheel.h"
 #include "Vehicle/ApexVehicleMovementComponent.h"
+#include "Graphics/ApexVehicleVisualsComponent.h"
 
 namespace
 {
@@ -254,6 +255,13 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 		}
 		const float YawAfterLeft = Vehicle->GetActorRotation().Yaw;
 		TestTrue(TEXT("Vehicle turned left under negative steering input"), YawAfterLeft < YawBeforeLeft - 1.0f);
+		if (const UApexVehicleVisualsComponent* Visuals = Vehicle->GetVehicleVisualsComponent())
+		{
+			TestTrue(TEXT("Front left tyre rotated from rolling spin"), FMath::Abs(Visuals->GetWheelSpinAngleDeg(0)) > 15.0f);
+			TestTrue(TEXT("Front tyres turned left with steering input"), Visuals->GetWheelSteerAngleDeg(0) < -2.0f && Visuals->GetWheelSteerAngleDeg(1) < -2.0f);
+			TestTrue(TEXT("Rear tyres did not steer"), FMath::IsNearlyZero(Visuals->GetWheelSteerAngleDeg(2), 0.1f));
+			TestTrue(TEXT("Cockpit steering wheel turned left"), Visuals->GetSteeringWheelRollDeg() < -10.0f);
+		}
 
 		// Test right steering response (+0.5 right steer for 0.75s)
 		const float YawBeforeSteer = Vehicle->GetActorRotation().Yaw;
@@ -265,6 +273,11 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 		}
 		const float YawAfterSteer = Vehicle->GetActorRotation().Yaw;
 		TestTrue(TEXT("Vehicle turned right under positive steering input"), YawAfterSteer > YawBeforeSteer + 1.0f);
+		if (const UApexVehicleVisualsComponent* Visuals = Vehicle->GetVehicleVisualsComponent())
+		{
+			TestTrue(TEXT("Front tyres turned right with steering input"), Visuals->GetWheelSteerAngleDeg(0) > 2.0f && Visuals->GetWheelSteerAngleDeg(1) > 2.0f);
+			TestTrue(TEXT("Cockpit steering wheel turned right"), Visuals->GetSteeringWheelRollDeg() > 10.0f);
+		}
 
 		// Test braking deceleration (full brake for 0.75s)
 		const float SpeedBeforeBrake = Movement->GetSpeedKMH();
