@@ -7,13 +7,25 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputSubsystems.h"
+#include "UI/ApexMultiplayerLobbyWidget.h"
 #include "UI/ApexRaceHUDWidget.h"
 #include "UI/ApexRaceResultsWidget.h"
+#include "Vehicle/ApexFormulaVehicle.h"
 
 AApexPlayerController::AApexPlayerController()
 {
 	RaceHUDWidgetClass = UApexRaceHUDWidget::StaticClass();
 	RaceResultsWidgetClass = UApexRaceResultsWidget::StaticClass();
+	LobbyWidgetClass = UApexMultiplayerLobbyWidget::StaticClass();
+}
+
+void AApexPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	if (InputComponent)
+	{
+		InputComponent->BindKey(EKeys::L, IE_Pressed, this, &AApexPlayerController::ToggleMultiplayerLobby);
+	}
 }
 
 void AApexPlayerController::BeginPlay()
@@ -70,6 +82,12 @@ void AApexPlayerController::InitializeRaceUI()
 		{
 			GS->OnRacePhaseChanged.RemoveDynamic(this, &AApexPlayerController::HandleRacePhaseChanged);
 			GS->OnRacePhaseChanged.AddDynamic(this, &AApexPlayerController::HandleRacePhaseChanged);
+			GS->OnLobbyPlayersUpdated.RemoveDynamic(this, &AApexPlayerController::HandleLobbyPlayersUpdated);
+			GS->OnLobbyPlayersUpdated.AddDynamic(this, &AApexPlayerController::HandleLobbyPlayersUpdated);
+			if (GS->IsLobbyMode())
+			{
+				ShowMultiplayerLobby();
+			}
 		}
 	}
 
@@ -174,6 +192,135 @@ void AApexPlayerController::HideRaceResultsUI()
 void AApexPlayerController::RequestRestartRace()
 {
 	HideRaceResultsUI();
+	if (HasAuthority())
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (AApexGameModeBase* GM = World->GetAuthGameMode<AApexGameModeBase>())
+			{
+				GM->RestartCurrentRace();
+			}
+		}
+	}
+	else
+	{
+		ServerRequestRestartRace();
+	}
+}
+
+void AApexPlayerController::ToggleMultiplayerLobby()
+{
+	if (LobbyWidget && LobbyWidget->IsInViewport())
+	{
+		HideMultiplayerLobby();
+	}
+	else
+	{
+		ShowMultiplayerLobby();
+	}
+}
+
+void AApexPlayerController::ShowMultiplayerLobby()
+{
+	if (!IsLocalPlayerController() || IsRunningDedicatedServer() || !GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	if (!LobbyWidget && LobbyWidgetClass)
+	{
+		LobbyWidget = CreateWidget<UApexMultiplayerLobbyWidget>(this, LobbyWidgetClass);
+	}
+	if (LobbyWidget)
+	{
+		const UWorld* World = GetWorld();
+		LobbyWidget->RefreshLobbyState(World ? World->GetGameState<AApexGameStateBase>() : nullptr);
+		if (!LobbyWidget->IsInViewport())
+		{
+			LobbyWidget->AddToViewport(15);
+		}
+		bShowMouseCursor = true;
+		FInputModeGameAndUI InputMode;
+		InputMode.SetWidgetToFocus(LobbyWidget->TakeWidget());
+		SetInputMode(InputMode);
+	}
+}
+
+void AApexPlayerController::HideMultiplayerLobby()
+{
+	if (LobbyWidget && LobbyWidget->IsInViewport())
+	{
+		LobbyWidget->RemoveFromParent();
+	}
+	if (IsLocalPlayerController())
+	{
+		bShowMouseCursor = false;
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void AApexPlayerController::HandleLobbyPlayersUpdated()
+{
+	if (LobbyWidget && LobbyWidget->IsInViewport())
+	{
+		const UWorld* World = GetWorld();
+		LobbyWidget->RefreshLobbyState(World ? World->GetGameState<AApexGameStateBase>() : nullptr);
+	}
+}
+
+void AApexPlayerController::ServerSetLobbyReady_Implementation(bool bReady)
+{
+	if (AApexPlayerState* ApexPS = GetPlayerState<AApexPlayerState>())
+	{
+		ApexPS->SetLobbyReady(bReady);
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (AApexGameModeBase* GM = World->GetAuthGameMode<AApexGameModeBase>())
+		{
+			GM->RefreshLobbyRoster();
+		}
+	}
+}
+
+void AApexPlayerController::ServerSelectTeamLivery_Implementation(int32 TeamIndex)
+{
+	if (AApexPlayerState* ApexPS = GetPlayerState<AApexPlayerState>())
+	{
+		ApexPS->SetSelectedTeamIndex(TeamIndex);
+		if (AApexFormulaVehicle* Car = Cast<AApexFormulaVehicle>(GetPawn()))
+		{
+			Car->SetReplicatedTeamLivery(ApexPS->GetSelectedTeamIndex());
+		}
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (AApexGameModeBase* GM = World->GetAuthGameMode<AApexGameModeBase>())
+		{
+			GM->RefreshLobbyRoster();
+		}
+	}
+}
+
+void AApexPlayerController::ServerRequestStartMultiplayerRace_Implementation()
+{
+	if (const AApexPlayerState* ApexPS = GetPlayerState<AApexPlayerState>())
+	{
+		if (!ApexPS->IsSessionHost())
+		{
+			return;
+		}
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (AApexGameModeBase* GM = World->GetAuthGameMode<AApexGameModeBase>())
+		{
+			GM->StartRaceFromLobby();
+		}
+	}
+}
+
+void AApexPlayerController::ServerRequestRestartRace_Implementation()
+{
 	if (UWorld* World = GetWorld())
 	{
 		if (AApexGameModeBase* GM = World->GetAuthGameMode<AApexGameModeBase>())

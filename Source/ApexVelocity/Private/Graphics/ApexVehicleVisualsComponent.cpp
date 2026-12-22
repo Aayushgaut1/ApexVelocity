@@ -314,9 +314,24 @@ void UApexVehicleVisualsComponent::TickComponent(float DeltaTime, ELevelTick Tic
 		}
 	}
 
-	const FApexVehicleTelemetry Tele = Movement->GetVehicleTelemetry();
-	UpdateVisualsFromState(Tele.SpeedKMH, Tele.Brake, Tele.bDRSActive, Tele.bWheelSlipping, Wetness, DeltaTime, Tele.Steering, Tele.NormalizedRPM);
-	ApplyWheelAndSteeringAnimations(Tele.SpeedKMH, Tele.Steering, Tele.NormalizedRPM, Tele.LateralG, Tele.LongitudinalG, DeltaTime);
+	if (Vehicle->GetLocalRole() == ROLE_SimulatedProxy)
+	{
+		UpdateVisualsFromState(
+			Vehicle->GetReplicatedSpeedKMH(),
+			Vehicle->GetReplicatedBrakeInput(),
+			Vehicle->IsReplicatedDRSActive(),
+			Vehicle->IsReplicatedWheelSlipping(),
+			Wetness,
+			DeltaTime,
+			Vehicle->GetReplicatedSteerInput(),
+			Vehicle->GetReplicatedNormalizedRPM());
+	}
+	else
+	{
+		const FApexVehicleTelemetry Tele = Movement->GetVehicleTelemetry();
+		UpdateVisualsFromState(Tele.SpeedKMH, Tele.Brake, Tele.bDRSActive, Tele.bWheelSlipping, Wetness, DeltaTime, Tele.Steering, Tele.NormalizedRPM);
+		ApplyWheelAndSteeringAnimations(Tele.SpeedKMH, Tele.Steering, Tele.NormalizedRPM, Tele.LateralG, Tele.LongitudinalG, DeltaTime);
+	}
 
 	if (DriverHelmetMesh)
 	{

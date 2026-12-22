@@ -58,10 +58,10 @@
 - [x] Niagara tire smoke, skid marks, floor sparks, and weather/rain spray (`NS_*`, `UApexSkidMarkComponent`, `AApexWeatherManager`)
 - [x] GPU/CPU profiling pass for RTX 4060 Laptop (`UApexGraphicsProfileLibrary`, `DefaultScalability.ini` & `ApexGraphicsAndVFXTests.cpp`)
 
-## Phase 8 — Online Multiplayer
-- [ ] Online Subsystem sessions & multiplayer lobby UI
-- [ ] Server-authoritative race state & vehicle replication smoothing
-- [ ] Dedicated server build target & disconnect/rejoin handling
+## Phase 8 — Online Multiplayer (Completed)
+- [x] Online Subsystem sessions & multiplayer lobby UI (`UApexSessionSubsystem`, `ApexNetworkTypes.h`, `UApexMultiplayerLobbyWidget`, `L` key toggle)
+- [x] Server-authoritative race state & vehicle replication smoothing (`AApexFormulaVehicle` `60/30 Hz` + RPCs, `AApexPlayerState`/`AApexGameStateBase` lobby & connection replication)
+- [x] Dedicated server build target & disconnect/rejoin handling (`ApexVelocityServer.Target.cs`, `PostLogin`/`Logout` host promotion & non-blocking finish, `ApexMultiplayerTests.cpp`)
 
 ## Phase 9 — Expansion
 - [ ] Six international-inspired motorsport circuits

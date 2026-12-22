@@ -139,7 +139,23 @@ Source/
 
 ---
 
-## 10. Physics, Rendering & Scalability Decisions
+## 10. Online Multiplayer & Dedicated Server Architecture (Phase 8)
+
+- **Online Sessions (`Networking/ApexNetworkTypes.h`, `Networking/ApexSessionSubsystem.h/.cpp`):**
+  - `UGameInstanceSubsystem` wrapping `OnlineSubsystem` (`DefaultPlatformService=Null` configured in `Config/DefaultEngine.ini` with `bInitServerOnClient=true` and `60 Hz` `IpNetDriver`) for `HostRaceSession`, `FindRaceSessions`, `JoinRaceSessionByIndex`, `JoinServerByAddress`, `StartMultiplayerRace` (`ServerTravel`), and `DestroyCurrentSession`.
+- **Replication & Server RPCs:**
+  - `AApexFormulaVehicle`: `bReplicates=true`, `SetReplicateMovement(true)`, `60/30 Hz` net update frequency, replicated `ReplicatedTeamLiveryIndex` (`OnRep_TeamLiveryIndex`), `bReplicatedDRSActive`, `bReplicatedWheelSlipping`, `ReplicatedSteerInput`, `ReplicatedBrakeInput`, `ReplicatedSpeedKMH`, and `ReplicatedNormalizedRPM` driving `ROLE_SimulatedProxy` animations in `UApexVehicleVisualsComponent`, plus `ServerSetDRSActive` and `ServerRequestResetVehicle` RPCs.
+  - `AApexPlayerState` & `AApexGameStateBase`: replicate `bIsLobbyReady`, `bIsSessionHost`, `SelectedTeamIndex`, `ConnectionStatus`, `bIsLobbyMode`, `SessionDisplayName`, `MaxSessionPlayers`, and `LobbyPlayers`.
+- **Server-Authoritative Lobby & Disconnect Handling (`AApexGameModeBase`):**
+  - Supports `?Lobby=1`, `?MaxPlayers=N`, and `?SessionName=...`, holding countdown in `WaitingToStart` until `StartRaceFromLobby()`.
+  - `RegisterHumanPlayer` (`PostLogin`) assigns session host and distinct default team liveries; `HandlePlayerDisconnect` (`Logout`) marks drivers `Disconnected`, promotes the next connected human to host if needed, and excludes disconnected drivers from blocking race finish classification.
+- **Dedicated Server & Lobby UI:**
+  - `Source/ApexVelocityServer.Target.cs` defines the standalone `Server` target; UI/scalability setup skips automatically on dedicated servers.
+  - `UApexMultiplayerLobbyWidget` (`L` key toggle in `AApexPlayerController`) provides Host LAN, Find Sessions, Join by IP, Ready Toggle, Team Cycle, Start Race, and live driver roster.
+
+---
+
+## 11. Physics, Rendering & Scalability Decisions
 
 1. **Deterministic High-Speed Physics:** Async physics substepping (`MaxSubstepDeltaTime = 0.008333s`, `MaxSubsteps = 6`) in `Config/DefaultEngine.ini` prevents tire/suspension integration instability at 300+ km/h Formula speeds.
 2. **Rendering Pipeline:** DX12 + SM6 with Nanite, Virtual Shadow Maps, Software Lumen, and TSR tuned for 8 GB VRAM GPUs (`r.Streaming.PoolSize = 3072`, `r.Lumen.HardwareRayTracing = False`).

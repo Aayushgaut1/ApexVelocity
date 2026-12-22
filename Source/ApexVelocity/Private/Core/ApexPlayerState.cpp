@@ -22,6 +22,10 @@ void AApexPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(AApexPlayerState, FinishRaceTimeSeconds);
 	DOREPLIFETIME(AApexPlayerState, EffectiveFinishTimeSeconds);
 	DOREPLIFETIME(AApexPlayerState, PenaltyHistory);
+	DOREPLIFETIME(AApexPlayerState, bIsLobbyReady);
+	DOREPLIFETIME(AApexPlayerState, bIsSessionHost);
+	DOREPLIFETIME(AApexPlayerState, SelectedTeamIndex);
+	DOREPLIFETIME(AApexPlayerState, ConnectionStatus);
 }
 
 void AApexPlayerState::UpdateLapTimingSummary(
@@ -118,10 +122,52 @@ void AApexPlayerState::ResetRaceStats()
 	PenaltyHistory.Reset();
 }
 
+void AApexPlayerState::SetLobbyReady(bool bReady)
+{
+	if (bIsLobbyReady != bReady)
+	{
+		bIsLobbyReady = bReady;
+		OnRep_LobbyState();
+	}
+}
+
+void AApexPlayerState::SetSessionHost(bool bHost)
+{
+	if (bIsSessionHost != bHost)
+	{
+		bIsSessionHost = bHost;
+		OnRep_LobbyState();
+	}
+}
+
+void AApexPlayerState::SetSelectedTeamIndex(int32 NewTeamIndex)
+{
+	const int32 Normalized = FMath::Abs(NewTeamIndex) % 6;
+	if (SelectedTeamIndex != Normalized)
+	{
+		SelectedTeamIndex = Normalized;
+		OnRep_LobbyState();
+	}
+}
+
+void AApexPlayerState::SetConnectionStatus(EApexConnectionStatus NewStatus)
+{
+	if (ConnectionStatus != NewStatus)
+	{
+		ConnectionStatus = NewStatus;
+		OnRep_LobbyState();
+	}
+}
+
 void AApexPlayerState::OnRep_StewardState()
 {
 	if (PenaltyHistory.Num() > 0)
 	{
 		OnStewardAlert.Broadcast(PenaltyHistory.Last(), TrackLimitWarnings);
 	}
+}
+
+void AApexPlayerState::OnRep_LobbyState()
+{
+	OnLobbyStateChanged.Broadcast();
 }

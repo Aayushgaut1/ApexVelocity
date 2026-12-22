@@ -68,14 +68,28 @@ void AApexGameModeBase::InitGame(const FString& MapName, const FString& Options,
 	Super::InitGame(MapName, Options, ErrorMessage);
 
 	NextGridSlotIndex = 0;
+	NextLobbyTeamIndex = 0;
 	bAISpawnedForSession = false;
 	NonPlayerFinishRecords.Reset();
+	RegisteredHumanPlayers.Reset();
 
 	const int32 OptionLaps = UGameplayStatics::GetIntOption(Options, TEXT("Laps"), TotalRaceLaps);
 	TotalRaceLaps = FMath::Max(1, OptionLaps);
 
 	const int32 OptionAI = UGameplayStatics::GetIntOption(Options, TEXT("AI"), AIOpponentCount);
 	AIOpponentCount = FMath::Clamp(OptionAI, 0, 19);
+
+	const int32 OptionLobby = UGameplayStatics::GetIntOption(Options, TEXT("Lobby"), bStartInLobbyMode ? 1 : 0);
+	bStartInLobbyMode = (OptionLobby != 0);
+
+	const int32 OptionMaxPlayers = UGameplayStatics::GetIntOption(Options, TEXT("MaxPlayers"), MaxPlayers);
+	MaxPlayers = FMath::Clamp(OptionMaxPlayers, 2, 20);
+
+	const FString OptionSessionName = UGameplayStatics::ParseOption(Options, TEXT("SessionName"));
+	if (!OptionSessionName.IsEmpty())
+	{
+		SessionDisplayName = OptionSessionName.Replace(TEXT("_"), TEXT(" "));
+	}
 
 	const FString WeatherStr = UGameplayStatics::ParseOption(Options, TEXT("Weather"));
 	if (WeatherStr.Equals(TEXT("Overcast"), ESearchCase::IgnoreCase))
@@ -98,7 +112,10 @@ void AApexGameModeBase::InitGame(const FString& MapName, const FString& Options,
 
 void AApexGameModeBase::StartPlay()
 {
-	UApexGraphicsProfileLibrary::ApplyGraphicsQualityPreset(this, EApexGraphicsQualityPreset::High);
+	if (!IsRunningDedicatedServer() && GetNetMode() != NM_DedicatedServer)
+	{
+		UApexGraphicsProfileLibrary::ApplyGraphicsQualityPreset(this, EApexGraphicsQualityPreset::High);
+	}
 	bVerificationScreenshotTaken = false;
 	PendingVerificationScreenshotPath.Reset();
 	FParse::Value(FCommandLine::Get(), TEXT("CaptureShot="), PendingVerificationScreenshotPath);
@@ -106,7 +123,7 @@ void AApexGameModeBase::StartPlay()
 
 	if (AApexTrackManager* TrackManager = FindOrInitializeTrackManager())
 	{
-		if (AIOpponentCount > 0)
+		if (!bStartInLobbyMode && AIOpponentCount > 0)
 		{
 			SpawnAIOpponents();
 		}
@@ -134,9 +151,20 @@ void AApexGameModeBase::StartPlay()
 	if (AApexGameStateBase* GS = GetGameState<AApexGameStateBase>())
 	{
 		GS->SetTotalRaceLaps(TotalRaceLaps);
+		GS->SetLobbyMode(bStartInLobbyMode, SessionDisplayName, MaxPlayers);
 	}
 
-	if (bAutoStartCountdown)
+	RefreshLobbyRoster();
+
+	if (bStartInLobbyMode)
+	{
+		if (AApexGameStateBase* GS = GetGameState<AApexGameStateBase>())
+		{
+			GS->SetRacePhase(EApexRacePhase::WaitingToStart);
+		}
+		SyncVehicleLaunchLocks(true);
+	}
+	else if (bAutoStartCountdown)
 	{
 		StartRaceCountdown();
 	}
@@ -145,8 +173,8 @@ void AApexGameModeBase::StartPlay()
 		ForceLightsOut();
 	}
 
-	UE_LOG(LogApexVelocity, Log, TEXT("ApexGameModeBase::StartPlay initialized (TotalRaceLaps=%d, AIOpponents=%d)."),
-		TotalRaceLaps, AIOpponentCount);
+	UE_LOG(LogApexVelocity, Log, TEXT("ApexGameModeBase::StartPlay initialized (TotalRaceLaps=%d, AIOpponents=%d, Lobby=%d, Dedicated=%d)."),
+		TotalRaceLaps, AIOpponentCount, bStartInLobbyMode ? 1 : 0, IsRunningDedicatedServer() ? 1 : 0);
 }
 
 void AApexGameModeBase::Tick(float DeltaSeconds)
@@ -222,11 +250,166 @@ void AApexGameModeBase::RestartPlayer(AController* NewPlayer)
 		{
 			const FTransform GridTransform = TrackManager->GetGridSpawnTransform(NextGridSlotIndex++);
 			RestartPlayerAtTransform(NewPlayer, GridTransform);
+			if (AApexFormulaVehicle* Car = Cast<AApexFormulaVehicle>(NewPlayer->GetPawn()))
+			{
+				if (const AApexPlayerState* ApexPS = NewPlayer->GetPlayerState<AApexPlayerState>())
+				{
+					Car->SetReplicatedTeamLivery(ApexPS->GetSelectedTeamIndex());
+				}
+			}
 			return;
 		}
 	}
 
 	Super::RestartPlayer(NewPlayer);
+}
+
+void AApexGameModeBase::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+	RegisterHumanPlayer(NewPlayer);
+}
+
+void AApexGameModeBase::RegisterHumanPlayer(APlayerController* NewPlayer)
+{
+	if (!NewPlayer)
+	{
+		return;
+	}
+
+	if (AApexPlayerState* ApexPS = NewPlayer->GetPlayerState<AApexPlayerState>())
+	{
+		ApexPS->SetConnectionStatus(EApexConnectionStatus::Connected);
+
+		bool bHasExistingHost = false;
+		for (const TWeakObjectPtr<AApexPlayerState>& Existing : RegisteredHumanPlayers)
+		{
+			if (Existing.IsValid() && Existing->IsSessionHost() && Existing->GetConnectionStatus() == EApexConnectionStatus::Connected)
+			{
+				bHasExistingHost = true;
+				break;
+			}
+		}
+		if (!bHasExistingHost)
+		{
+			ApexPS->SetSessionHost(true);
+		}
+
+		ApexPS->SetSelectedTeamIndex(NextLobbyTeamIndex++);
+		RegisteredHumanPlayers.AddUnique(ApexPS);
+
+		if (AApexFormulaVehicle* Car = Cast<AApexFormulaVehicle>(NewPlayer->GetPawn()))
+		{
+			Car->SetReplicatedTeamLivery(ApexPS->GetSelectedTeamIndex());
+		}
+
+		UE_LOG(LogApexVelocity, Log, TEXT("Player joined: %s (Host=%d, Team=%d)."),
+			*ApexPS->GetPlayerName(), ApexPS->IsSessionHost() ? 1 : 0, ApexPS->GetSelectedTeamIndex());
+	}
+
+	RefreshLobbyRoster();
+}
+
+void AApexGameModeBase::Logout(AController* Exiting)
+{
+	HandlePlayerDisconnect(Exiting);
+	Super::Logout(Exiting);
+}
+
+void AApexGameModeBase::HandlePlayerDisconnect(AController* Exiting)
+{
+	if (AApexPlayerState* ApexPS = Exiting ? Exiting->GetPlayerState<AApexPlayerState>() : nullptr)
+	{
+		const bool bWasHost = ApexPS->IsSessionHost();
+		ApexPS->SetConnectionStatus(EApexConnectionStatus::Disconnected);
+		ApexPS->SetLobbyReady(false);
+		ApexPS->SetSessionHost(false);
+
+		UE_LOG(LogApexVelocity, Log, TEXT("Player disconnected: %s (WasHost=%d)."),
+			*ApexPS->GetPlayerName(), bWasHost ? 1 : 0);
+
+		if (bWasHost)
+		{
+			for (const TWeakObjectPtr<AApexPlayerState>& Candidate : RegisteredHumanPlayers)
+			{
+				if (Candidate.IsValid() && Candidate.Get() != ApexPS && Candidate->GetConnectionStatus() == EApexConnectionStatus::Connected)
+				{
+					Candidate->SetSessionHost(true);
+					UE_LOG(LogApexVelocity, Log, TEXT("Promoted new session host: %s."), *Candidate->GetPlayerName());
+					break;
+				}
+			}
+		}
+	}
+
+	RefreshLobbyRoster();
+
+	if (const UWorld* World = GetWorld())
+	{
+		EvaluateRaceProgress(World->GetTimeSeconds());
+	}
+}
+
+void AApexGameModeBase::StartRaceFromLobby()
+{
+	bStartInLobbyMode = false;
+	if (AApexGameStateBase* GS = GetGameState<AApexGameStateBase>())
+	{
+		GS->SetLobbyMode(false, SessionDisplayName, MaxPlayers);
+	}
+
+	if (AIOpponentCount > 0)
+	{
+		SpawnAIOpponents();
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AApexFormulaVehicle> It(World); It; ++It)
+		{
+			if (const AApexPlayerState* ApexPS = It->GetPlayerState<AApexPlayerState>())
+			{
+				It->SetReplicatedTeamLivery(ApexPS->GetSelectedTeamIndex());
+			}
+		}
+	}
+
+	RefreshLobbyRoster();
+	StartRaceCountdown();
+	UE_LOG(LogApexVelocity, Log, TEXT("Multiplayer race started from lobby (%d connected humans, %d AI)."),
+		GetGameState<AApexGameStateBase>() ? GetGameState<AApexGameStateBase>()->GetConnectedHumanCount() : 0,
+		AIOpponentCount);
+}
+
+void AApexGameModeBase::RefreshLobbyRoster()
+{
+	AApexGameStateBase* GS = GetGameState<AApexGameStateBase>();
+	if (!GS)
+	{
+		return;
+	}
+
+	TArray<FApexLobbyPlayerEntry> Entries;
+	for (int32 i = RegisteredHumanPlayers.Num() - 1; i >= 0; --i)
+	{
+		AApexPlayerState* PS = RegisteredHumanPlayers[i].Get();
+		if (!PS)
+		{
+			RegisteredHumanPlayers.RemoveAt(i);
+			continue;
+		}
+		FApexLobbyPlayerEntry Entry;
+		Entry.PlayerId = PS->GetPlayerId();
+		Entry.PlayerName = PS->GetPlayerName();
+		Entry.bIsHost = PS->IsSessionHost();
+		Entry.bIsReady = PS->IsLobbyReady();
+		Entry.SelectedTeamIndex = PS->GetSelectedTeamIndex();
+		Entry.ConnectionStatus = PS->GetConnectionStatus();
+		Entry.PingMs = PS->GetPingInMilliseconds();
+		Entries.Add(Entry);
+	}
+
+	GS->SetLobbyPlayers(Entries);
 }
 
 void AApexGameModeBase::SetTotalRaceLaps(int32 NewTotalRaceLaps)
@@ -546,7 +729,8 @@ void AApexGameModeBase::EvaluateRaceProgress(double WorldTimeSeconds)
 
 		AApexPlayerState* ApexPS = Pawn->GetPlayerState<AApexPlayerState>();
 		UApexTrackLimitsComponent* LimitsComp = Pawn->FindComponentByClass<UApexTrackLimitsComponent>();
-		const bool bIsHuman = Pawn->GetController() && Pawn->GetController()->IsPlayerController();
+		const bool bIsDisconnected = ApexPS && (ApexPS->GetConnectionStatus() == EApexConnectionStatus::Disconnected);
+		const bool bIsHuman = !bIsDisconnected && Pawn->GetController() && Pawn->GetController()->IsPlayerController();
 		if (bIsHuman)
 		{
 			++HumanDrivers;

@@ -5,6 +5,7 @@
 #include "Racing/ApexRaceTypes.h"
 #include "ApexPlayerController.generated.h"
 
+class UApexMultiplayerLobbyWidget;
 class UApexRaceHUDWidget;
 class UApexRaceResultsWidget;
 class UInputMappingContext;
@@ -30,14 +31,39 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Apex|Race")
 	void RequestRestartRace();
 
+	UFUNCTION(BlueprintCallable, Category = "Apex|Lobby")
+	void ToggleMultiplayerLobby();
+
+	UFUNCTION(BlueprintCallable, Category = "Apex|Lobby")
+	void ShowMultiplayerLobby();
+
+	UFUNCTION(BlueprintCallable, Category = "Apex|Lobby")
+	void HideMultiplayerLobby();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Apex|Multiplayer")
+	void ServerSetLobbyReady(bool bReady);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Apex|Multiplayer")
+	void ServerSelectTeamLivery(int32 TeamIndex);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Apex|Multiplayer")
+	void ServerRequestStartMultiplayerRace();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Apex|Multiplayer")
+	void ServerRequestRestartRace();
+
 	UFUNCTION(BlueprintPure, Category = "Apex|UI")
 	UApexRaceHUDWidget* GetRaceHUDWidget() const { return RaceHUDWidget; }
 
 	UFUNCTION(BlueprintPure, Category = "Apex|UI")
 	UApexRaceResultsWidget* GetRaceResultsWidget() const { return RaceResultsWidget; }
 
+	UFUNCTION(BlueprintPure, Category = "Apex|UI")
+	UApexMultiplayerLobbyWidget* GetMultiplayerLobbyWidget() const { return LobbyWidget; }
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void InitPlayerState() override;
 	virtual void OnRep_PlayerState() override;
@@ -52,12 +78,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|UI")
 	TSubclassOf<UApexRaceResultsWidget> RaceResultsWidgetClass;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Apex|UI")
+	TSubclassOf<UApexMultiplayerLobbyWidget> LobbyWidgetClass;
+
 private:
 	void InitializeRaceUI();
 	void BindPlayerStateEvents();
 
 	UFUNCTION()
 	void HandleRacePhaseChanged(EApexRacePhase NewPhase);
+
+	UFUNCTION()
+	void HandleLobbyPlayersUpdated();
 
 	UFUNCTION()
 	void HandleStewardAlert(const FApexPenaltyRecord& LatestPenalty, int32 TotalWarnings);
@@ -67,4 +99,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UApexRaceResultsWidget> RaceResultsWidget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UApexMultiplayerLobbyWidget> LobbyWidget;
 };

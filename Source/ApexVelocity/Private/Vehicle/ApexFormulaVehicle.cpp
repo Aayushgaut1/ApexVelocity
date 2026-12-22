@@ -19,6 +19,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Net/UnrealNetwork.h"
 
 namespace
 {
@@ -34,6 +35,11 @@ AApexFormulaVehicle::AApexFormulaVehicle(const FObjectInitializer& ObjectInitial
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UApexVehicleMovementComponent>(AWheeledVehiclePawn::VehicleMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
+	SetReplicateMovement(true);
+	SetNetUpdateFrequency(60.0f);
+	SetMinNetUpdateFrequency(30.0f);
+	SetNetCullDistanceSquared(225000000.0f); // 150 m full-rate sync radius
 
 	if (USkeletalMeshComponent* VehicleMesh = GetMesh())
 	{
@@ -165,6 +171,62 @@ void AApexFormulaVehicle::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateChaseCameraFOV(DeltaSeconds);
+
+	if (HasAuthority())
+	{
+		if (const UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+		{
+			const FApexVehicleTelemetry Tele = ApexMovement->GetVehicleTelemetry();
+			bReplicatedDRSActive = Tele.bDRSActive;
+			bReplicatedWheelSlipping = Tele.bWheelSlipping;
+			ReplicatedSteerInput = Tele.Steering;
+			ReplicatedBrakeInput = Tele.Brake;
+			ReplicatedSpeedKMH = Tele.SpeedKMH;
+			ReplicatedNormalizedRPM = Tele.NormalizedRPM;
+		}
+	}
+}
+
+void AApexFormulaVehicle::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AApexFormulaVehicle, ReplicatedTeamLiveryIndex);
+	DOREPLIFETIME(AApexFormulaVehicle, bReplicatedDRSActive);
+	DOREPLIFETIME(AApexFormulaVehicle, bReplicatedWheelSlipping);
+	DOREPLIFETIME(AApexFormulaVehicle, ReplicatedSteerInput);
+	DOREPLIFETIME(AApexFormulaVehicle, ReplicatedBrakeInput);
+	DOREPLIFETIME(AApexFormulaVehicle, ReplicatedSpeedKMH);
+	DOREPLIFETIME(AApexFormulaVehicle, ReplicatedNormalizedRPM);
+}
+
+void AApexFormulaVehicle::SetReplicatedTeamLivery(int32 NewTeamIndex)
+{
+	const int32 Normalized = FMath::Abs(NewTeamIndex) % 6;
+	ReplicatedTeamLiveryIndex = Normalized;
+	OnRep_TeamLiveryIndex();
+}
+
+void AApexFormulaVehicle::OnRep_TeamLiveryIndex()
+{
+	if (VehicleVisualsComponent)
+	{
+		VehicleVisualsComponent->ApplyTeamLivery(ReplicatedTeamLiveryIndex);
+	}
+}
+
+void AApexFormulaVehicle::ServerSetDRSActive_Implementation(bool bEnable)
+{
+	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
+	{
+		ApexMovement->SetDRSEnabled(bEnable);
+		bReplicatedDRSActive = ApexMovement->IsDRSEnabled();
+	}
+}
+
+void AApexFormulaVehicle::ServerRequestResetVehicle_Implementation()
+{
+	ResetVehicleUpright();
 }
 
 void AApexFormulaVehicle::UpdateChaseCameraFOV(float DeltaSeconds)
@@ -487,6 +549,10 @@ void AApexFormulaVehicle::HandleToggleDRS(const FInputActionValue& Value)
 	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
 	{
 		ApexMovement->ToggleDRS();
+		if (!HasAuthority())
+		{
+			ServerSetDRSActive(ApexMovement->IsDRSEnabled());
+		}
 	}
 }
 
@@ -504,5 +570,12 @@ void AApexFormulaVehicle::HandleLookBackReleased(const FInputActionValue& Value)
 
 void AApexFormulaVehicle::HandleResetVehicle(const FInputActionValue& Value)
 {
-	ResetVehicleUpright();
+	if (HasAuthority())
+	{
+		ResetVehicleUpright();
+	}
+	else
+	{
+		ServerRequestResetVehicle();
+	}
 }

@@ -18,6 +18,10 @@ void AApexGameStateBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 	DOREPLIFETIME(AApexGameStateBase, RaceStartWorldTimeSeconds);
 	DOREPLIFETIME(AApexGameStateBase, RaceElapsedTimeSeconds);
 	DOREPLIFETIME(AApexGameStateBase, Standings);
+	DOREPLIFETIME(AApexGameStateBase, bIsLobbyMode);
+	DOREPLIFETIME(AApexGameStateBase, SessionDisplayName);
+	DOREPLIFETIME(AApexGameStateBase, MaxSessionPlayers);
+	DOREPLIFETIME(AApexGameStateBase, LobbyPlayers);
 }
 
 void AApexGameStateBase::SetRacePhase(EApexRacePhase NewPhase)
@@ -61,6 +65,54 @@ void AApexGameStateBase::SetStandings(const TArray<FApexDriverStanding>& InStand
 	OnRep_Standings();
 }
 
+void AApexGameStateBase::SetLobbyMode(bool bInLobbyMode, const FString& InSessionName, int32 InMaxPlayers)
+{
+	bIsLobbyMode = bInLobbyMode;
+	if (!InSessionName.IsEmpty())
+	{
+		SessionDisplayName = InSessionName;
+	}
+	MaxSessionPlayers = FMath::Clamp(InMaxPlayers, 2, 20);
+	OnRep_LobbyPlayers();
+}
+
+void AApexGameStateBase::SetLobbyPlayers(const TArray<FApexLobbyPlayerEntry>& InLobbyPlayers)
+{
+	LobbyPlayers = InLobbyPlayers;
+	OnRep_LobbyPlayers();
+}
+
+int32 AApexGameStateBase::GetConnectedHumanCount() const
+{
+	int32 Count = 0;
+	for (const FApexLobbyPlayerEntry& Entry : LobbyPlayers)
+	{
+		if (Entry.ConnectionStatus == EApexConnectionStatus::Connected)
+		{
+			++Count;
+		}
+	}
+	return Count;
+}
+
+bool AApexGameStateBase::AreAllConnectedPlayersReady() const
+{
+	int32 ConnectedCount = 0;
+	for (const FApexLobbyPlayerEntry& Entry : LobbyPlayers)
+	{
+		if (Entry.ConnectionStatus != EApexConnectionStatus::Connected)
+		{
+			continue;
+		}
+		++ConnectedCount;
+		if (!Entry.bIsReady && !Entry.bIsHost)
+		{
+			return false;
+		}
+	}
+	return ConnectedCount > 0;
+}
+
 bool AApexGameStateBase::GetStandingForPlayer(const APlayerState* TargetPlayerState, FApexDriverStanding& OutStanding) const
 {
 	if (!TargetPlayerState)
@@ -93,4 +145,9 @@ void AApexGameStateBase::OnRep_CountdownLights()
 void AApexGameStateBase::OnRep_Standings()
 {
 	OnStandingsUpdated.Broadcast();
+}
+
+void AApexGameStateBase::OnRep_LobbyPlayers()
+{
+	OnLobbyPlayersUpdated.Broadcast();
 }

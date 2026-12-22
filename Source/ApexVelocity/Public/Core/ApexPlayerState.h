@@ -2,10 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerState.h"
+#include "Networking/ApexNetworkTypes.h"
 #include "Racing/ApexRaceTypes.h"
 #include "ApexPlayerState.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnApexDriverStewardAlert, const FApexPenaltyRecord&, LatestPenalty, int32, TotalWarnings);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnApexPlayerLobbyStateChanged);
 
 /**
  * Replicated per-driver state for Apex Velocity.
@@ -44,6 +46,18 @@ public:
 
 	/** Resets race-specific timing, position, and penalty counters. */
 	void ResetRaceStats();
+
+	/** Sets lobby ready state (server-authoritative). */
+	void SetLobbyReady(bool bReady);
+
+	/** Sets whether this driver is the session host. */
+	void SetSessionHost(bool bHost);
+
+	/** Sets selected Formula team livery index (0..5). */
+	void SetSelectedTeamIndex(int32 NewTeamIndex);
+
+	/** Updates player connectivity status (Connected/Disconnected/Reconnecting). */
+	void SetConnectionStatus(EApexConnectionStatus NewStatus);
 
 	UFUNCTION(BlueprintPure, Category = "Apex|Timing")
 	int32 GetCurrentLap() const { return CurrentLap; }
@@ -84,12 +98,30 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|Steward")
 	const TArray<FApexPenaltyRecord>& GetPenaltyHistory() const { return PenaltyHistory; }
 
+	UFUNCTION(BlueprintPure, Category = "Apex|Lobby")
+	bool IsLobbyReady() const { return bIsLobbyReady; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Lobby")
+	bool IsSessionHost() const { return bIsSessionHost; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Lobby")
+	int32 GetSelectedTeamIndex() const { return SelectedTeamIndex; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Networking")
+	EApexConnectionStatus GetConnectionStatus() const { return ConnectionStatus; }
+
 	UPROPERTY(BlueprintAssignable, Category = "Apex|Steward")
 	FOnApexDriverStewardAlert OnStewardAlert;
+
+	UPROPERTY(BlueprintAssignable, Category = "Apex|Lobby")
+	FOnApexPlayerLobbyStateChanged OnLobbyStateChanged;
 
 protected:
 	UFUNCTION()
 	void OnRep_StewardState();
+
+	UFUNCTION()
+	void OnRep_LobbyState();
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Apex|Timing")
 	int32 CurrentLap = 0;
@@ -129,4 +161,16 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Apex|Steward")
 	TArray<FApexPenaltyRecord> PenaltyHistory;
+
+	UPROPERTY(ReplicatedUsing = OnRep_LobbyState, BlueprintReadOnly, Category = "Apex|Lobby")
+	bool bIsLobbyReady = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_LobbyState, BlueprintReadOnly, Category = "Apex|Lobby")
+	bool bIsSessionHost = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_LobbyState, BlueprintReadOnly, Category = "Apex|Lobby")
+	int32 SelectedTeamIndex = 0;
+
+	UPROPERTY(ReplicatedUsing = OnRep_LobbyState, BlueprintReadOnly, Category = "Apex|Networking")
+	EApexConnectionStatus ConnectionStatus = EApexConnectionStatus::Connected;
 };

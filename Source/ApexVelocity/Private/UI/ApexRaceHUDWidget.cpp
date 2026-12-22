@@ -274,7 +274,7 @@ void UApexRaceHUDWidget::BuildWidgetTree()
 	UTextBlock* ControlsHint = MakeHudText(
 		WidgetTree,
 		TEXT("ControlsHint"),
-		TEXT("W/S or Arrows: Drive/Brake/Reverse  |  A/D: Steer  |  E/Q: Shift  |  C: Camera  |  F: DRS  |  B: Look Back  |  R: Track Reset"),
+		TEXT("W/S or Arrows: Drive/Brake/Reverse  |  A/D: Steer  |  E/Q: Shift  |  C: Camera  |  F: DRS  |  B: Look Back  |  R: Reset  |  L: Lobby"),
 		10,
 		FLinearColor(0.84f, 0.88f, 0.94f, 0.90f));
 	if (UCanvasPanelSlot* HintSlot = RootCanvas->AddChildToCanvas(ControlsHint))

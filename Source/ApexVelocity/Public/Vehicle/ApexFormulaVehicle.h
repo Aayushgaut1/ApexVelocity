@@ -41,8 +41,42 @@ public:
 	AApexFormulaVehicle(const FObjectInitializer& ObjectInitializer);
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void NotifyControllerChanged() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+	/** Server-authoritative team livery setter synced across all clients. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Networking")
+	void SetReplicatedTeamLivery(int32 NewTeamIndex);
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Networking")
+	int32 GetReplicatedTeamLivery() const { return ReplicatedTeamLiveryIndex; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Networking")
+	bool IsReplicatedDRSActive() const { return bReplicatedDRSActive; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Networking")
+	float GetReplicatedSteerInput() const { return ReplicatedSteerInput; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Networking")
+	float GetReplicatedBrakeInput() const { return ReplicatedBrakeInput; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Networking")
+	float GetReplicatedSpeedKMH() const { return ReplicatedSpeedKMH; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Networking")
+	float GetReplicatedNormalizedRPM() const { return ReplicatedNormalizedRPM; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Networking")
+	bool IsReplicatedWheelSlipping() const { return bReplicatedWheelSlipping; }
+
+	/** Server RPC requesting DRS flap toggle with server-side validation. */
+	UFUNCTION(Server, Reliable)
+	void ServerSetDRSActive(bool bEnable);
+
+	/** Server RPC requesting safe track-centerline vehicle recovery. */
+	UFUNCTION(Server, Reliable)
+	void ServerRequestResetVehicle();
 
 	/** Returns the custom Formula vehicle movement component. */
 	UFUNCTION(BlueprintPure, Category = "Apex|Vehicle")
@@ -183,6 +217,30 @@ private:
 	void HandleLookBackPressed(const FInputActionValue& Value);
 	void HandleLookBackReleased(const FInputActionValue& Value);
 	void HandleResetVehicle(const FInputActionValue& Value);
+
+	UFUNCTION()
+	void OnRep_TeamLiveryIndex();
+
+	UPROPERTY(ReplicatedUsing = OnRep_TeamLiveryIndex)
+	int32 ReplicatedTeamLiveryIndex = 0;
+
+	UPROPERTY(Replicated)
+	bool bReplicatedDRSActive = false;
+
+	UPROPERTY(Replicated)
+	bool bReplicatedWheelSlipping = false;
+
+	UPROPERTY(Replicated)
+	float ReplicatedSteerInput = 0.0f;
+
+	UPROPERTY(Replicated)
+	float ReplicatedBrakeInput = 0.0f;
+
+	UPROPERTY(Replicated)
+	float ReplicatedSpeedKMH = 0.0f;
+
+	UPROPERTY(Replicated)
+	float ReplicatedNormalizedRPM = 0.0f;
 
 	bool bIsLookingBack = false;
 };

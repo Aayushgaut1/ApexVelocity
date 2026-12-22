@@ -28,6 +28,28 @@ public:
 	virtual void StartPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
+	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
+
+	/** Leaves lobby wait mode, syncs team liveries, spawns AI fillers, and begins countdown. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Multiplayer")
+	void StartRaceFromLobby();
+
+	/** Registers a newly joined human player into the lobby/grid roster. */
+	void RegisterHumanPlayer(APlayerController* NewPlayer);
+
+	/** Marks a leaving player disconnected, promotes host if needed, and re-evaluates finish conditions. */
+	void HandlePlayerDisconnect(AController* Exiting);
+
+	/** Refreshes replicated lobby roster on AApexGameStateBase. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|Multiplayer")
+	void RefreshLobbyRoster();
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Multiplayer")
+	bool IsLobbyModeActive() const { return bStartInLobbyMode; }
+
+	UFUNCTION(BlueprintPure, Category = "Apex|Multiplayer")
+	int32 GetMaxPlayers() const { return MaxPlayers; }
 
 	/** Sets the target number of laps for the race (>= 1) and syncs GameState. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Race")
@@ -104,6 +126,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Race", meta = (ClampMin = "0.0"))
 	float LightsOutHoldDelaySeconds = 0.65f;
 
+	/** When true (?Lobby=1), holds race countdown until host invokes StartRaceFromLobby(). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Multiplayer")
+	bool bStartInLobbyMode = false;
+
+	/** Maximum human players allowed in session (?MaxPlayers=N). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Multiplayer", meta = (ClampMin = "2", ClampMax = "20"))
+	int32 MaxPlayers = 8;
+
+	/** Session display name (?SessionName=...). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Apex|Multiplayer")
+	FString SessionDisplayName = TEXT("Apex Velocity Grand Prix");
+
 private:
 	struct FNonPlayerFinishRecord
 	{
@@ -117,7 +151,9 @@ private:
 	void TransitionToRacing();
 
 	int32 NextGridSlotIndex = 0;
+	int32 NextLobbyTeamIndex = 0;
 	float CountdownElapsedSeconds = 0.0f;
+	TArray<TWeakObjectPtr<class AApexPlayerState>> RegisteredHumanPlayers;
 	double RaceStartWorldTimeSeconds = 0.0;
 	bool bAISpawnedForSession = false;
 	FString PendingVerificationScreenshotPath;
