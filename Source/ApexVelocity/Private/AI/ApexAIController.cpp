@@ -19,10 +19,10 @@ namespace
 	constexpr float AIMaxSafeTrafficScanMeters = 45.0f;
 	constexpr float AIDefenseLookaheadMeters = 24.0f;
 	constexpr float AISideBySideThresholdMeters = 5.5f;
-	constexpr float AIOvertakeTriggerMeters = 30.0f;
-	constexpr float AIOvertakeLaneClearanceCm = 340.0f;
-	constexpr float AIBlockedSpacingMeters = 14.0f;
-	constexpr float AIEmergencySpacingMeters = 5.5f;
+	constexpr float AIOvertakeTriggerMeters = 32.0f;
+	constexpr float AIOvertakeLaneClearanceCm = 360.0f;
+	constexpr float AIBlockedSpacingMeters = 19.0f;
+	constexpr float AIEmergencySpacingMeters = 10.5f;
 }
 
 AApexAIController::AApexAIController()

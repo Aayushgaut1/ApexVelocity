@@ -42,6 +42,15 @@ public:
 	AApexFormulaVehicle(const FObjectInitializer& ObjectInitializer);
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void NotifyHit(
+		UPrimitiveComponent* MyComp,
+		AActor* Other,
+		UPrimitiveComponent* OtherComp,
+		bool bSelfMoved,
+		FVector HitLocation,
+		FVector HitNormal,
+		FVector NormalImpulse,
+		const FHitResult& Hit) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void NotifyControllerChanged() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -210,6 +219,8 @@ private:
 	void EnsureRuntimeInputDefaults();
 	void UpdateActiveCamera();
 	void UpdateChaseCameraFOV(float DeltaSeconds);
+	void UpdateStabilityAndRecovery(float DeltaSeconds);
+	void PollFallbackKeyboardInputs();
 
 	void HandleThrottle(const FInputActionValue& Value);
 	void HandleBrake(const FInputActionValue& Value);
@@ -251,4 +262,12 @@ private:
 	float ReplicatedNormalizedRPM = 0.0f;
 
 	bool bIsLookingBack = false;
+	float FlippedTimerSeconds = 0.0f;
+	float LastEnhancedInputTime = -10.0f;
+	bool bPrevFallbackDRS = false;
+	bool bPrevFallbackCam = false;
+	bool bPrevFallbackReset = false;
+	bool bFallbackThrottleActive = false;
+	bool bFallbackBrakeActive = false;
+	bool bFallbackSteerActive = false;
 };

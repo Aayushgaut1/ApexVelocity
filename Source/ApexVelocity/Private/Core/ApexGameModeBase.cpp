@@ -2,6 +2,11 @@
 #include "AI/ApexAIController.h"
 #include "ApexVelocity.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Core/ApexGameStateBase.h"
 #include "Core/ApexPlayerController.h"
 #include "Core/ApexPlayerState.h"
@@ -28,25 +33,25 @@ namespace
 	{
 		static const TCHAR* Names[] =
 		{
-			TEXT("AI_01_Vance"),
-			TEXT("AI_02_Sato"),
-			TEXT("AI_03_Moreau"),
-			TEXT("AI_04_Lindqvist"),
-			TEXT("AI_05_Rossi"),
-			TEXT("AI_06_Almeida"),
-			TEXT("AI_07_Kowalski"),
-			TEXT("AI_08_Nakamura"),
-			TEXT("AI_09_OConnor"),
-			TEXT("AI_10_Richter"),
-			TEXT("AI_11_Bianchi"),
-			TEXT("AI_12_Silva"),
-			TEXT("AI_13_Keller"),
-			TEXT("AI_14_Novak"),
-			TEXT("AI_15_Park"),
-			TEXT("AI_16_Vermeulen"),
-			TEXT("AI_17_Diallo"),
-			TEXT("AI_18_Haddad"),
-			TEXT("AI_19_Soriano")
+			TEXT("FER_16_Leclerc"),
+			TEXT("RBR_01_Verstappen"),
+			TEXT("MCL_04_Norris"),
+			TEXT("AMR_14_Alonso"),
+			TEXT("ALP_10_Gasly"),
+			TEXT("WIL_23_Albon"),
+			TEXT("RB_22_Tsunoda"),
+			TEXT("SAU_77_Bottas"),
+			TEXT("HAA_20_Hulk"),
+			TEXT("MER_63_Russell"),
+			TEXT("FER_55_Sainz"),
+			TEXT("RBR_11_Perez"),
+			TEXT("MCL_81_Piastri"),
+			TEXT("AMR_18_Stroll"),
+			TEXT("ALP_31_Ocon"),
+			TEXT("WIL_43_Colapinto"),
+			TEXT("RB_30_Lawson"),
+			TEXT("SAU_24_Zhou"),
+			TEXT("HAA_50_Bearman")
 		};
 		return Names[Index % UE_ARRAY_COUNT(Names)];
 	}
@@ -191,6 +196,7 @@ void AApexGameModeBase::StartPlay()
 	}
 
 	RefreshLobbyRoster();
+	SpawnGantryStartLights();
 
 	if (bStartInLobbyMode)
 	{
@@ -213,6 +219,74 @@ void AApexGameModeBase::StartPlay()
 		TotalRaceLaps, AIOpponentCount, bStartInLobbyMode ? 1 : 0, IsRunningDedicatedServer() ? 1 : 0);
 }
 
+void AApexGameModeBase::SpawnGantryStartLights()
+{
+	if (IsRunningDedicatedServer() || GetNetMode() == NM_DedicatedServer || GantryLightMIDs.Num() >= 5)
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UMaterialInterface* EmissiveMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ApexVelocity/Materials/M_ApexEmissiveLight.M_ApexEmissiveLight"));
+	if (!World || !CubeMesh || !EmissiveMat)
+	{
+		return;
+	}
+
+	GantryLightMIDs.Reset();
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const float Y = static_cast<float>(i - 2) * 195.0f;
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AStaticMeshActor* PodLight = World->SpawnActor<AStaticMeshActor>(FVector(-102.0f, Y, 705.0f), FRotator::ZeroRotator, Params);
+		if (PodLight)
+		{
+			UStaticMeshComponent* SMC = PodLight->GetStaticMeshComponent();
+			SMC->SetMobility(EComponentMobility::Movable);
+			SMC->SetStaticMesh(CubeMesh);
+			SMC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			SMC->SetCastShadow(false);
+			SMC->bAffectDistanceFieldLighting = false;
+			SMC->bAffectDynamicIndirectLighting = false;
+			PodLight->SetActorScale3D(FVector(0.10f, 0.56f, 0.56f));
+			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(EmissiveMat, this);
+			if (MID)
+			{
+				MID->SetVectorParameterValue(TEXT("EmissiveColor"), FLinearColor(1.0f, 0.04f, 0.02f, 1.0f));
+				MID->SetScalarParameterValue(TEXT("EmissiveStrength"), 0.2f);
+				SMC->SetMaterial(0, MID);
+				GantryLightMIDs.Add(MID);
+			}
+		}
+	}
+	LastSyncedGantryLights = -1;
+}
+
+void AApexGameModeBase::SyncGantryStartLights(int32 LitCount, bool bLightsOut)
+{
+	if (GantryLightMIDs.Num() == 0)
+	{
+		return;
+	}
+	if (LitCount == LastSyncedGantryLights && bLightsOut == bLastSyncedLightsOut)
+	{
+		return;
+	}
+	LastSyncedGantryLights = LitCount;
+	bLastSyncedLightsOut = bLightsOut;
+
+	for (int32 i = 0; i < GantryLightMIDs.Num(); ++i)
+	{
+		if (UMaterialInstanceDynamic* MID = GantryLightMIDs[i])
+		{
+			const bool bOn = (!bLightsOut && i < LitCount);
+			MID->SetVectorParameterValue(TEXT("EmissiveColor"), FLinearColor(1.0f, 0.04f, 0.02f, 1.0f));
+			MID->SetScalarParameterValue(TEXT("EmissiveStrength"), bOn ? 420.0f : 0.2f);
+		}
+	}
+}
+
 void AApexGameModeBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -225,6 +299,7 @@ void AApexGameModeBase::Tick(float DeltaSeconds)
 
 	const EApexRacePhase CurrentPhase = GS->GetRacePhase();
 	SyncVehicleLaunchLocks(GS->IsRaceStartLocked());
+	SyncGantryStartLights(GS->GetCountdownLightsLit(), GS->AreLightsOut());
 
 	if (CurrentPhase == EApexRacePhase::Countdown)
 	{

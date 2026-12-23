@@ -142,7 +142,7 @@ void AApexPlayerState::SetSessionHost(bool bHost)
 
 void AApexPlayerState::SetSelectedTeamIndex(int32 NewTeamIndex)
 {
-	const int32 Normalized = FMath::Abs(NewTeamIndex) % 6;
+	const int32 Normalized = FMath::Abs(NewTeamIndex) % 10;
 	if (SelectedTeamIndex != Normalized)
 	{
 		SelectedTeamIndex = Normalized;

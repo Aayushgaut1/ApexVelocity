@@ -46,8 +46,9 @@ AApexFormulaVehicle::AApexFormulaVehicle(const FObjectInitializer& ObjectInitial
 	{
 		VehicleMesh->SetSimulatePhysics(true);
 		VehicleMesh->SetCollisionProfileName(TEXT("Vehicle"));
-		VehicleMesh->SetAngularDamping(0.05f);
-		VehicleMesh->SetLinearDamping(0.01f);
+		VehicleMesh->SetNotifyRigidBodyCollision(true);
+		VehicleMesh->SetAngularDamping(0.35f);
+		VehicleMesh->SetLinearDamping(0.02f);
 	}
 
 	LapTimingComponent = CreateDefaultSubobject<UApexLapTimingComponent>(TEXT("LapTimingComponent"));
@@ -173,6 +174,8 @@ void AApexFormulaVehicle::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateChaseCameraFOV(DeltaSeconds);
+	UpdateStabilityAndRecovery(DeltaSeconds);
+	PollFallbackKeyboardInputs();
 
 	if (HasAuthority())
 	{
@@ -202,9 +205,189 @@ void AApexFormulaVehicle::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(AApexFormulaVehicle, ReplicatedNormalizedRPM);
 }
 
+void AApexFormulaVehicle::NotifyHit(
+	UPrimitiveComponent* MyComp,
+	AActor* Other,
+	UPrimitiveComponent* OtherComp,
+	bool bSelfMoved,
+	FVector HitLocation,
+	FVector HitNormal,
+	FVector NormalImpulse,
+	const FHitResult& Hit)
+{
+	Super::NotifyHit(MyComp, Other, OtherComp, bSelfMoved, HitLocation, HitNormal, NormalImpulse, Hit);
+
+	USkeletalMeshComponent* VehicleMesh = GetMesh();
+	if (!VehicleMesh || !VehicleMesh->IsSimulatingPhysics())
+	{
+		return;
+	}
+
+	// Clamp impact spin & vertical launch so a single bump never flips or kills control!
+	const FVector AngVelDeg = VehicleMesh->GetPhysicsAngularVelocityInDegrees();
+	const FVector ClampedAng(
+		FMath::Clamp(AngVelDeg.X, -32.0f, 32.0f),
+		FMath::Clamp(AngVelDeg.Y, -32.0f, 32.0f),
+		FMath::Clamp(AngVelDeg.Z, -105.0f, 105.0f));
+	if (!ClampedAng.Equals(AngVelDeg, 1.0f))
+	{
+		VehicleMesh->SetPhysicsAngularVelocityInDegrees(ClampedAng);
+	}
+
+	FVector LinVel = VehicleMesh->GetPhysicsLinearVelocity();
+	if (LinVel.Z > 110.0f)
+	{
+		LinVel.Z = 110.0f;
+	}
+	// If grazing a wall at low speed, gently nudge off the wall so chassis never snags/sticks
+	if (HitNormal.SizeSquared2D() > 0.25f && FMath::Abs(HitNormal.Z) < 0.4f && LinVel.Size2D() < 1100.0f)
+	{
+		LinVel += HitNormal.GetSafeNormal2D() * 85.0f;
+	}
+	VehicleMesh->SetPhysicsLinearVelocity(LinVel);
+
+	// Ensure physics stays awake and transmission never drops into dead Neutral on impact
+	VehicleMesh->WakeRigidBody();
+	if (UApexVehicleMovementComponent* Move = GetApexMovement())
+	{
+		if (Move->GetCurrentGear() == 0 && !Move->IsRaceStartLocked())
+		{
+			Move->SetTargetGear(1, true);
+		}
+	}
+}
+
+void AApexFormulaVehicle::UpdateStabilityAndRecovery(float DeltaSeconds)
+{
+	USkeletalMeshComponent* VehicleMesh = GetMesh();
+	UApexVehicleMovementComponent* Move = GetApexMovement();
+	if (!VehicleMesh || !Move || !VehicleMesh->IsSimulatingPhysics())
+	{
+		return;
+	}
+
+	// Anti-flip upright watchdog: if tilted excessively for > 0.35s, level cleanly while keeping forward speed
+	if (GetActorUpVector().Z < 0.78f)
+	{
+		FlippedTimerSeconds += FMath::Max(0.0f, DeltaSeconds);
+		if (FlippedTimerSeconds >= 0.35f)
+		{
+			const FVector CurVel = VehicleMesh->GetPhysicsLinearVelocity();
+			const FRotator UprightRot(0.0f, GetActorRotation().Yaw, 0.0f);
+			SetActorLocationAndRotation(GetActorLocation() + FVector(0.0f, 0.0f, 38.0f), UprightRot, false, nullptr, ETeleportType::TeleportPhysics);
+			VehicleMesh->SetPhysicsLinearVelocity(FVector(CurVel.X * 0.65f, CurVel.Y * 0.65f, 0.0f));
+			VehicleMesh->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+			VehicleMesh->WakeRigidBody();
+			Move->SetHandbrakeInput(false);
+			if (Move->GetCurrentGear() <= 0)
+			{
+				Move->SetTargetGear(1, true);
+			}
+			FlippedTimerSeconds = 0.0f;
+		}
+	}
+	else
+	{
+		FlippedTimerSeconds = 0.0f;
+	}
+
+	// Guarantee race handbrake stays cleared once Lights Out
+	if (!Move->IsRaceStartLocked() && Move->GetCurrentGear() == 0 && Move->GetSpeedKMH() < 20.0f)
+	{
+		Move->SetTargetGear(1, true);
+	}
+}
+
+void AApexFormulaVehicle::PollFallbackKeyboardInputs()
+{
+	APlayerController* PC = Cast<APlayerController>(Controller);
+	if (!PC || !PC->IsLocalPlayerController() || PC->bShowMouseCursor)
+	{
+		return;
+	}
+
+	UApexVehicleMovementComponent* Move = GetApexMovement();
+	if (!Move || Move->IsRaceStartLocked())
+	{
+		return;
+	}
+
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	const bool bEnhancedActive = (Now - LastEnhancedInputTime) < 0.18f;
+
+	const bool bW = PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up);
+	const bool bS = PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down);
+	const bool bA = PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left);
+	const bool bD = PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right);
+	const bool bReset = PC->IsInputKeyDown(EKeys::R);
+	const bool bDRS = PC->IsInputKeyDown(EKeys::F);
+	const bool bCam = PC->IsInputKeyDown(EKeys::C);
+
+	// Always recover forward gear immediately if player presses throttle while stuck in Neutral or slow Reverse
+	if (bW && (Move->GetCurrentGear() == 0 || (Move->GetCurrentGear() < 0 && Move->GetSpeedKMH() < 12.0f)))
+	{
+		Move->SetHandbrakeInput(false);
+		Move->SetTargetGear(1, true);
+	}
+
+	if (!bEnhancedActive)
+	{
+		if (bW)
+		{
+			Move->SetThrottleInput(1.0f);
+			bFallbackThrottleActive = true;
+		}
+		else if (bFallbackThrottleActive)
+		{
+			Move->SetThrottleInput(0.0f);
+			bFallbackThrottleActive = false;
+		}
+
+		if (bS)
+		{
+			Move->SetBrakeInput(1.0f);
+			bFallbackBrakeActive = true;
+		}
+		else if (bFallbackBrakeActive)
+		{
+			Move->SetBrakeInput(0.0f);
+			bFallbackBrakeActive = false;
+		}
+
+		const float SteerVal = (bD ? 1.0f : 0.0f) - (bA ? 1.0f : 0.0f);
+		if (SteerVal != 0.0f)
+		{
+			Move->SetSteeringInput(SteerVal);
+			bFallbackSteerActive = true;
+		}
+		else if (bFallbackSteerActive)
+		{
+			Move->SetSteeringInput(0.0f);
+			bFallbackSteerActive = false;
+		}
+
+		if (bReset && !bPrevFallbackReset)
+		{
+			ResetVehicleUpright();
+		}
+		if (bDRS && !bPrevFallbackDRS)
+		{
+			Move->ToggleDRS();
+		}
+		if (bCam && !bPrevFallbackCam)
+		{
+			CycleCameraMode();
+		}
+	}
+
+	bPrevFallbackReset = bReset;
+	bPrevFallbackDRS = bDRS;
+	bPrevFallbackCam = bCam;
+}
+
 void AApexFormulaVehicle::SetReplicatedTeamLivery(int32 NewTeamIndex)
 {
-	const int32 Normalized = FMath::Abs(NewTeamIndex) % 6;
+	const int32 Normalized = FMath::Abs(NewTeamIndex) % 10;
 	ReplicatedTeamLiveryIndex = Normalized;
 	OnRep_TeamLiveryIndex();
 }
@@ -495,6 +678,7 @@ void AApexFormulaVehicle::ResetVehicleUpright()
 
 void AApexFormulaVehicle::HandleThrottle(const FInputActionValue& Value)
 {
+	LastEnhancedInputTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
 	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
 	{
 		ApexMovement->SetThrottleInput(FMath::Clamp(Value.Get<float>(), 0.0f, 1.0f));
@@ -503,6 +687,7 @@ void AApexFormulaVehicle::HandleThrottle(const FInputActionValue& Value)
 
 void AApexFormulaVehicle::HandleBrake(const FInputActionValue& Value)
 {
+	LastEnhancedInputTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
 	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
 	{
 		ApexMovement->SetBrakeInput(FMath::Clamp(Value.Get<float>(), 0.0f, 1.0f));
@@ -511,6 +696,7 @@ void AApexFormulaVehicle::HandleBrake(const FInputActionValue& Value)
 
 void AApexFormulaVehicle::HandleSteer(const FInputActionValue& Value)
 {
+	LastEnhancedInputTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
 	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
 	{
 		ApexMovement->SetSteeringInput(FMath::Clamp(Value.Get<float>(), -1.0f, 1.0f));

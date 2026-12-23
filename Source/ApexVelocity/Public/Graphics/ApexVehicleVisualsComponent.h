@@ -119,6 +119,12 @@ private:
 	TObjectPtr<UStaticMeshComponent> ExhaustFlameMesh;
 
 	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> TeamLogoPlates;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> TeamLogoMID;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<USceneComponent>> WheelHubPivots;
 
 	UPROPERTY(Transient)

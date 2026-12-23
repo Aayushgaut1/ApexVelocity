@@ -317,6 +317,27 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(TEXT("Realistic F1 top speed reached (> 260 km/h)"), PeakSpeedDRSClosed > 260.0f);
 		TestTrue(TEXT("DRS-closed speed cap enforced (<= 338 km/h)"), PeakSpeedDRSClosed <= 338.0f);
+
+		// Verify all 10 real F1 team liveries & logo decals apply cleanly
+		if (UApexVehicleVisualsComponent* Visuals = Vehicle->GetVehicleVisualsComponent())
+		{
+			for (int32 TeamIdx = 0; TeamIdx < 10; ++TeamIdx)
+			{
+				Vehicle->SetReplicatedTeamLivery(TeamIdx);
+				TestEqual(TEXT("Replicated team livery index matches"), Visuals->GetTeamLiveryIndex(), TeamIdx);
+			}
+		}
+
+		// Verify post-collision / flip auto-recovery keeps car upright, awake & controls responsive
+		Vehicle->SetActorRotation(FRotator(0.0f, 0.0f, 165.0f)); // Inverted flip
+		Movement->SetTargetGear(0, true); // Simulate stalled Neutral
+		for (int32 Step = 0; Step < 36; ++Step) // 0.6s > 0.35s watchdog
+		{
+			Movement->SetThrottleInput(1.0f);
+			WorldWrapper.TickTestWorld(FixedDt);
+		}
+		TestTrue(TEXT("Auto-righting watchdog leveled car upright after flip"), Vehicle->GetActorUpVector().Z > 0.85f);
+		TestTrue(TEXT("Transmission recovered out of Neutral after hit/flip"), Movement->GetCurrentGear() >= 1);
 	}
 
 	WorldWrapper.EndPlayInTestWorld();

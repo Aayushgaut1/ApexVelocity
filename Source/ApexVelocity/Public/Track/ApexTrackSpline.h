@@ -92,11 +92,11 @@ protected:
 
 	/** Longitudinal spacing between staggered Formula grid rows (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Track|Grid", meta = (ClampMin = "400.0"))
-	float GridRowSpacingCm = 800.0f;
+	float GridRowSpacingCm = 1050.0f;
 
 	/** Lateral offset from centerline for left/right grid columns (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Track|Grid", meta = (ClampMin = "100.0"))
-	float GridColumnOffsetCm = 220.0f;
+	float GridColumnOffsetCm = 265.0f;
 
 	/** Distance behind the start/finish line where P1 pole position sits (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Track|Grid", meta = (ClampMin = "400.0"))

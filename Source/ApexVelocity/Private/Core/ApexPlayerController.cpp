@@ -55,6 +55,15 @@ void AApexPlayerController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 	BindPlayerStateEvents();
+	if (IsLocalPlayerController() && !IsRunningDedicatedServer())
+	{
+		const bool bUIOpen = (LobbyWidget && LobbyWidget->IsInViewport()) || (RaceResultsWidget && RaceResultsWidget->IsInViewport());
+		if (!bUIOpen)
+		{
+			bShowMouseCursor = false;
+			SetInputMode(FInputModeGameOnly());
+		}
+	}
 }
 
 void AApexPlayerController::InitPlayerState()

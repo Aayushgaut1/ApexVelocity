@@ -160,10 +160,16 @@ private:
 	void SyncVehicleLaunchLocks(bool bLocked) const;
 	void UpdateCountdown(float DeltaSeconds);
 	void TransitionToRacing();
+	void SpawnGantryStartLights();
+	void SyncGantryStartLights(int32 LitCount, bool bLightsOut);
 
 	int32 NextGridSlotIndex = 0;
 	int32 NextLobbyTeamIndex = 0;
 	float CountdownElapsedSeconds = 0.0f;
+	int32 LastSyncedGantryLights = -1;
+	bool bLastSyncedLightsOut = false;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UMaterialInstanceDynamic>> GantryLightMIDs;
 	TArray<TWeakObjectPtr<class AApexPlayerState>> RegisteredHumanPlayers;
 	double RaceStartWorldTimeSeconds = 0.0;
 	bool bAISpawnedForSession = false;

@@ -4,6 +4,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Expansion/ApexExpansionTypes.h"
@@ -28,18 +29,26 @@ namespace
 	{
 		static const FTeamLiveryPalette Palettes[] =
 		{
-			// 0: Hero Obsidian Carbon & Silver Arrow / Electric Teal (inspired by W15 reference photo)
-			{ FLinearColor(0.048f, 0.052f, 0.062f, 1.0f), FLinearColor(0.02f, 0.74f, 0.65f, 1.0f) },
-			// 1: Scuderia Crimson & White
-			{ FLinearColor(0.78f, 0.03f, 0.05f, 1.0f),   FLinearColor(0.95f, 0.96f, 0.98f, 1.0f) },
-			// 2: Solar Papaya & Ice Cyan
-			{ FLinearColor(0.92f, 0.32f, 0.02f, 1.0f),   FLinearColor(0.05f, 0.72f, 0.92f, 1.0f) },
-			// 3: British Racing Emerald & Lime
-			{ FLinearColor(0.02f, 0.28f, 0.16f, 1.0f),   FLinearColor(0.62f, 0.95f, 0.18f, 1.0f) },
-			// 4: Royal Cobalt & Liquid Silver
-			{ FLinearColor(0.05f, 0.16f, 0.62f, 1.0f),   FLinearColor(0.84f, 0.88f, 0.94f, 1.0f) },
-			// 5: Liquid Silver & Volt Teal
-			{ FLinearColor(0.62f, 0.66f, 0.72f, 1.0f),   FLinearColor(0.02f, 0.72f, 0.78f, 1.0f) }
+			// 0: Mercedes-AMG Petronas (#44 — Obsidian Carbon + Silver + Petronas Teal)
+			{ FLinearColor(0.048f, 0.052f, 0.062f, 1.0f), FLinearColor(0.02f, 0.78f, 0.68f, 1.0f) },
+			// 1: Scuderia Ferrari (#16 — Rosso Corsa + Giallo Yellow)
+			{ FLinearColor(0.78f, 0.03f, 0.04f, 1.0f),    FLinearColor(0.96f, 0.82f, 0.06f, 1.0f) },
+			// 2: Oracle Red Bull Racing (#1 — Deep Navy + Racing Gold)
+			{ FLinearColor(0.03f, 0.06f, 0.22f, 1.0f),    FLinearColor(0.95f, 0.74f, 0.04f, 1.0f) },
+			// 3: McLaren F1 Team (#4 — Papaya Orange + Anthracite)
+			{ FLinearColor(0.94f, 0.34f, 0.02f, 1.0f),    FLinearColor(0.08f, 0.72f, 0.94f, 1.0f) },
+			// 4: Aston Martin Aramco (#14 — British Racing Green + Volt Lime)
+			{ FLinearColor(0.02f, 0.28f, 0.16f, 1.0f),    FLinearColor(0.68f, 0.96f, 0.16f, 1.0f) },
+			// 5: BWT Alpine F1 Team (#10 — Alpine Metallic Blue + BWT Pink)
+			{ FLinearColor(0.04f, 0.34f, 0.78f, 1.0f),    FLinearColor(0.94f, 0.28f, 0.62f, 1.0f) },
+			// 6: Williams Racing (#23 — Royal Williams Blue + Ice Cyan)
+			{ FLinearColor(0.04f, 0.18f, 0.62f, 1.0f),    FLinearColor(0.08f, 0.78f, 0.96f, 1.0f) },
+			// 7: Visa Cash App RB (#22 — Metallic Cobalt + Red/White)
+			{ FLinearColor(0.06f, 0.22f, 0.72f, 1.0f),    FLinearColor(0.92f, 0.94f, 0.98f, 1.0f) },
+			// 8: Kick Sauber (#77 — Carbon Black + Acid Neon Green)
+			{ FLinearColor(0.04f, 0.045f, 0.052f, 1.0f),  FLinearColor(0.18f, 0.96f, 0.08f, 1.0f) },
+			// 9: MoneyGram Haas (#20 — Crisp White + Crimson)
+			{ FLinearColor(0.88f, 0.90f, 0.93f, 1.0f),    FLinearColor(0.82f, 0.04f, 0.06f, 1.0f) }
 		};
 		return Palettes[FMath::Abs(TeamIndex) % UE_ARRAY_COUNT(Palettes)];
 	}
@@ -281,6 +290,31 @@ void UApexVehicleVisualsComponent::BuildVisualAttachments()
 	UStaticMesh* FlapMeshAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/ApexVelocity/Meshes/SM_ApexRearWingFlap.SM_ApexRearWingFlap"));
 	RearWingFlapMesh = CreateChassisMesh(ChassisVisualPivot, TEXT("RearWingDRSFlapMesh"), FlapMeshAsset, FVector(-216.0f, 0.0f, 96.0f));
 
+	// 6 Crisp Team Logo & Number Decal Plates (Both Sidepods, Engine Cover Flanks & Rear Wing Endplates)
+	UStaticMesh* LogoPlateAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/ApexVelocity/Meshes/SM_ApexLogoPlate.SM_ApexLogoPlate"));
+	TeamLogoPlates.Reset();
+	if (LogoPlateAsset)
+	{
+		struct FLogoPlacement { const TCHAR* Name; FVector Loc; FRotator Rot; FVector Scale; };
+		const FLogoPlacement Placements[] =
+		{
+			{ TEXT("SidepodLogoL"),  FVector( -28.0f, -82.5f, 39.0f), FRotator(0.0f,   0.0f, 0.0f), FVector(0.84f, 1.0f, 0.56f) },
+			{ TEXT("SidepodLogoR"),  FVector( -28.0f,  82.5f, 39.0f), FRotator(0.0f, 180.0f, 0.0f), FVector(0.84f, 1.0f, 0.56f) },
+			{ TEXT("EngineLogoL"),   FVector(-114.0f, -26.5f, 58.0f), FRotator(0.0f,   0.0f, 0.0f), FVector(0.66f, 1.0f, 0.46f) },
+			{ TEXT("EngineLogoR"),   FVector(-114.0f,  26.5f, 58.0f), FRotator(0.0f, 180.0f, 0.0f), FVector(0.66f, 1.0f, 0.46f) },
+			{ TEXT("RearWingLogoL"), FVector(-214.0f, -55.4f, 70.0f), FRotator(0.0f,   0.0f, 0.0f), FVector(0.32f, 1.0f, 0.52f) },
+			{ TEXT("RearWingLogoR"), FVector(-214.0f,  55.4f, 70.0f), FRotator(0.0f, 180.0f, 0.0f), FVector(0.32f, 1.0f, 0.52f) }
+		};
+		for (const FLogoPlacement& P : Placements)
+		{
+			UStaticMeshComponent* Plate = CreateChassisMesh(ChassisVisualPivot, P.Name, LogoPlateAsset, P.Loc, P.Rot, P.Scale);
+			Plate->SetCastShadow(false);
+			Plate->bAffectDistanceFieldLighting = false;
+			Plate->bAffectDynamicIndirectLighting = false;
+			TeamLogoPlates.Add(Plate);
+		}
+	}
+
 	UStaticMesh* CubeAsset = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	RearRainLightMesh = CreateChassisMesh(ChassisVisualPivot, TEXT("RearRainLightMesh"), CubeAsset, FVector(-232.0f, 0.0f, 34.0f), FRotator::ZeroRotator, FVector(0.06f, 0.14f, 0.10f));
 	RearRainLightMesh->SetCastShadow(false);
@@ -390,6 +424,31 @@ void UApexVehicleVisualsComponent::ApplyTeamLivery(int32 TeamIndex)
 		if (RearWingFlapMesh && RearWingFlapMesh->GetNumMaterials() > 1)
 		{
 			RearWingFlapMesh->SetMaterial(1, AccentMID);
+		}
+	}
+
+	// Bind crisp real F1 team logo & racing-number decal texture onto all 6 car plates
+	const int32 LogoIdx = FMath::Abs(CurrentTeamIndex) % 10;
+	if (!TeamLogoMID)
+	{
+		if (UMaterialInterface* LogoMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/ApexVelocity/Materials/M_ApexTeamLogo.M_ApexTeamLogo")))
+		{
+			TeamLogoMID = UMaterialInstanceDynamic::Create(LogoMat, this);
+		}
+	}
+	if (TeamLogoMID)
+	{
+		const FString LogoPath = FString::Printf(TEXT("/Game/ApexVelocity/Textures/T_ApexTeamLogo_%d.T_ApexTeamLogo_%d"), LogoIdx, LogoIdx);
+		if (UTexture2D* LogoTex = LoadObject<UTexture2D>(nullptr, *LogoPath))
+		{
+			TeamLogoMID->SetTextureParameterValue(TEXT("LogoTex"), LogoTex);
+		}
+		for (UStaticMeshComponent* Plate : TeamLogoPlates)
+		{
+			if (Plate)
+			{
+				Plate->SetMaterial(0, TeamLogoMID);
+			}
 		}
 	}
 }
