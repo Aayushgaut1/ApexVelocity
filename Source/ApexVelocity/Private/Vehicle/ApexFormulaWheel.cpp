@@ -63,7 +63,7 @@ UApexFormulaFrontWheel::UApexFormulaFrontWheel(const FObjectInitializer& ObjectI
 
 	SpringRate = 620.0f;
 	SpringPreload = 165.0f;
-	RollbarScaling = 0.48f;
+	RollbarScaling = 0.56f;
 
 	ConfigureFormulaSlickSlipCurve(16500.0f);
 }
@@ -86,12 +86,12 @@ UApexFormulaRearWheel::UApexFormulaRearWheel(const FObjectInitializer& ObjectIni
 	bTractionControlEnabled = true;
 
 	CorneringStiffness = 3400.0f;
-	FrictionForceMultiplier = 7.6f;
+	FrictionForceMultiplier = 8.4f;
 	SideSlipModifier = 1.0f;
 
 	SpringRate = 680.0f;
 	SpringPreload = 185.0f;
-	RollbarScaling = 0.42f;
+	RollbarScaling = 0.38f;
 
 	ConfigureFormulaSlickSlipCurve(19500.0f);
 }

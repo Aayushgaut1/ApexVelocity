@@ -96,17 +96,17 @@ void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
 	if (FRichCurve* SteerCurve = SteeringSetup.SteeringCurve.GetRichCurve())
 	{
 		// Note: ChaosVehicles evaluates SteeringCurve vs speed in MPH
-		// Progressive F1 sensitivity: crisp hairpins, ultra-stable 330+ km/h straights
+		// Authentic F1 high-speed precision: crisp hairpins, glued rock-solid 200-350 km/h arcs
 		SteerCurve->Reset();
 		SteerCurve->AddKey(0.0f, 1.00f);
-		SteerCurve->AddKey(30.0f, 0.72f);
-		SteerCurve->AddKey(65.0f, 0.46f);
-		SteerCurve->AddKey(105.0f, 0.31f);
-		SteerCurve->AddKey(155.0f, 0.22f);
-		SteerCurve->AddKey(220.0f, 0.16f);
+		SteerCurve->AddKey(30.0f, 0.68f);
+		SteerCurve->AddKey(65.0f, 0.36f);
+		SteerCurve->AddKey(105.0f, 0.21f);
+		SteerCurve->AddKey(155.0f, 0.13f);
+		SteerCurve->AddKey(220.0f, 0.085f);
 	}
 
-	// Crisp, predictable linear input ramp + progressive speed-sensitive steering curve
+	// Smooth turn-in + snappy straight-line self-centering for effortless keyboard & gamepad control
 	ThrottleInputRate.RiseRate = 9.0f;
 	ThrottleInputRate.FallRate = 14.0f;
 	ThrottleInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
@@ -115,8 +115,8 @@ void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
 	BrakeInputRate.FallRate = 15.0f;
 	BrakeInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	SteeringInputRate.RiseRate = 4.2f;
-	SteeringInputRate.FallRate = 11.0f;
+	SteeringInputRate.RiseRate = 3.6f;
+	SteeringInputRate.FallRate = 12.5f;
 	SteeringInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 }
 
@@ -203,9 +203,37 @@ void UApexVehicleMovementComponent::PreTickGT(float DeltaTime)
 		const bool bBraking = RawBrakeInput > DRSBrakeCancelThreshold;
 		const bool bOffThrottle = RawThrottleInput < DRSThrottleCancelThreshold;
 		const bool bTooSlow = GetSpeedKMH() < DRSMinimumSpeedKMH;
-		if (bBraking || bOffThrottle || bTooSlow)
+		const bool bHardCorner = (GetSpeedKMH() > 170.0f && FMath::Abs(RawSteeringInput) > 0.42f);
+		if (bBraking || bOffThrottle || bTooSlow || bHardCorner)
 		{
 			SetDRSEnabled(false);
+		}
+	}
+
+	// Active high-speed electronic stability control (ESC / yaw damping) so 200-350 km/h stays planted & controllable
+	if (!bRaceStartLocked)
+	{
+		const float SpeedKMH = GetSpeedKMH();
+		if (SpeedKMH > 85.0f)
+		{
+			if (UPrimitiveComponent* Prim = Cast<UPrimitiveComponent>(UpdatedComponent))
+			{
+				if (Prim->IsSimulatingPhysics())
+				{
+					FVector AngVelDeg = Prim->GetPhysicsAngularVelocityInDegrees();
+					const float SpeedAlpha = FMath::Clamp((SpeedKMH - 85.0f) / 240.0f, 0.0f, 1.0f);
+					// Smooth self-straightening when steering is released or barely tapped
+					if (FMath::Abs(RawSteeringInput) < 0.08f)
+					{
+						const float DampFactor = FMath::Lerp(0.92f, 0.78f, SpeedAlpha);
+						AngVelDeg.Z *= DampFactor;
+					}
+					// Clamp runaway tank-slapper yaw at extreme speeds
+					const float MaxYawDeg = FMath::Lerp(88.0f, 38.0f, SpeedAlpha);
+					AngVelDeg.Z = FMath::Clamp(AngVelDeg.Z, -MaxYawDeg, MaxYawDeg);
+					Prim->SetPhysicsAngularVelocityInDegrees(AngVelDeg);
+				}
+			}
 		}
 	}
 }
@@ -293,7 +321,7 @@ void UApexVehicleMovementComponent::ReapplyCombinedWheelGrip()
 	{
 		if (UChaosVehicleWheel* Wheel = Wheels[Index])
 		{
-			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 6.6f : 7.6f;
+			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 6.6f : 8.4f;
 			Wheel->FrictionForceMultiplier = BaseFriction * Combined;
 		}
 	}

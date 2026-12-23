@@ -30,7 +30,7 @@ namespace
 		static const FTeamLiveryPalette Palettes[] =
 		{
 			// 0: Mercedes-AMG Petronas (#44 — Obsidian Carbon + Silver + Petronas Teal)
-			{ FLinearColor(0.048f, 0.052f, 0.062f, 1.0f), FLinearColor(0.02f, 0.78f, 0.68f, 1.0f) },
+			{ FLinearColor(0.064f, 0.070f, 0.084f, 1.0f), FLinearColor(0.02f, 0.78f, 0.68f, 1.0f) },
 			// 1: Scuderia Ferrari (#16 — Rosso Corsa + Giallo Yellow)
 			{ FLinearColor(0.78f, 0.03f, 0.04f, 1.0f),    FLinearColor(0.96f, 0.82f, 0.06f, 1.0f) },
 			// 2: Oracle Red Bull Racing (#1 — Deep Navy + Racing Gold)
