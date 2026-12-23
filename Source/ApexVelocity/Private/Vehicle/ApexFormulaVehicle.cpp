@@ -47,7 +47,7 @@ AApexFormulaVehicle::AApexFormulaVehicle(const FObjectInitializer& ObjectInitial
 		VehicleMesh->SetSimulatePhysics(true);
 		VehicleMesh->SetCollisionProfileName(TEXT("Vehicle"));
 		VehicleMesh->SetNotifyRigidBodyCollision(true);
-		VehicleMesh->SetAngularDamping(0.35f);
+		VehicleMesh->SetAngularDamping(0.45f);
 		VehicleMesh->SetLinearDamping(0.02f);
 	}
 
@@ -126,9 +126,9 @@ void AApexFormulaVehicle::SetupCameraRig()
 	ChaseSpringArm->SetRelativeRotation(FRotator(-10.5f, 0.0f, 0.0f));
 	ChaseSpringArm->bDoCollisionTest = true;
 	ChaseSpringArm->bEnableCameraLag = true;
-	ChaseSpringArm->CameraLagSpeed = 14.0f;
+	ChaseSpringArm->CameraLagSpeed = 18.0f;
 	ChaseSpringArm->bEnableCameraRotationLag = true;
-	ChaseSpringArm->CameraRotationLagSpeed = 12.0f;
+	ChaseSpringArm->CameraRotationLagSpeed = 16.0f;
 
 	ChaseCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ChaseCamera"));
 	ChaseCamera->SetupAttachment(ChaseSpringArm, USpringArmComponent::SocketName);
@@ -168,6 +168,8 @@ void AApexFormulaVehicle::BeginPlay()
 			}
 		}
 	}
+
+	ResolveTrackSpline();
 }
 
 void AApexFormulaVehicle::Tick(float DeltaSeconds)
@@ -223,26 +225,45 @@ void AApexFormulaVehicle::NotifyHit(
 		return;
 	}
 
-	// Clamp impact spin & vertical launch so a single bump never flips or kills control!
+	// Clamp impact spin & vertical launch so a single bump never flips or traps the car
 	const FVector AngVelDeg = VehicleMesh->GetPhysicsAngularVelocityInDegrees();
-	const FVector ClampedAng(
-		FMath::Clamp(AngVelDeg.X, -32.0f, 32.0f),
-		FMath::Clamp(AngVelDeg.Y, -32.0f, 32.0f),
-		FMath::Clamp(AngVelDeg.Z, -105.0f, 105.0f));
-	if (!ClampedAng.Equals(AngVelDeg, 1.0f))
-	{
-		VehicleMesh->SetPhysicsAngularVelocityInDegrees(ClampedAng);
-	}
+	FVector ClampedAng(
+		FMath::Clamp(AngVelDeg.X, -18.0f, 18.0f),
+		FMath::Clamp(AngVelDeg.Y, -18.0f, 18.0f),
+		FMath::Clamp(AngVelDeg.Z, -72.0f, 72.0f));
 
 	FVector LinVel = VehicleMesh->GetPhysicsLinearVelocity();
-	if (LinVel.Z > 110.0f)
+	if (LinVel.Z > 85.0f)
 	{
-		LinVel.Z = 110.0f;
+		LinVel.Z = 85.0f;
 	}
-	// If grazing a wall at low speed, gently nudge off the wall so chassis never snags/sticks
-	if (HitNormal.SizeSquared2D() > 0.25f && FMath::Abs(HitNormal.Z) < 0.4f && LinVel.Size2D() < 1100.0f)
+
+	// Lateral barrier or car-to-car contact: strip inward penetration speed, push gently outward,
+	// and preserve forward tangent slide speed so the car glances off cleanly instead of sticking or looping.
+	if (FMath::Abs(HitNormal.Z) < 0.45f && HitNormal.SizeSquared2D() > 0.25f)
 	{
-		LinVel += HitNormal.GetSafeNormal2D() * 85.0f;
+		const FVector Normal2D = HitNormal.GetSafeNormal2D();
+		const FVector Tangent2D(-Normal2D.Y, Normal2D.X, 0.0f);
+		const float NormalSpeed = FVector::DotProduct(LinVel, Normal2D);
+		const float TangentSpeed = FVector::DotProduct(LinVel, Tangent2D);
+
+		if (NormalSpeed < 0.0f)
+		{
+			const float OutwardBounce = FMath::Clamp(-NormalSpeed * 0.22f, 115.0f, 360.0f);
+			const float KeptTangent = TangentSpeed * 0.86f;
+			LinVel.X = Tangent2D.X * KeptTangent + Normal2D.X * OutwardBounce;
+			LinVel.Y = Tangent2D.Y * KeptTangent + Normal2D.Y * OutwardBounce;
+			ClampedAng.Z *= 0.45f;
+		}
+		else if (LinVel.Size2D() < 1100.0f)
+		{
+			LinVel += Normal2D * 110.0f;
+		}
+	}
+
+	if (!ClampedAng.Equals(AngVelDeg, 0.5f))
+	{
+		VehicleMesh->SetPhysicsAngularVelocityInDegrees(ClampedAng);
 	}
 	VehicleMesh->SetPhysicsLinearVelocity(LinVel);
 
@@ -257,6 +278,25 @@ void AApexFormulaVehicle::NotifyHit(
 	}
 }
 
+AApexTrackSpline* AApexFormulaVehicle::ResolveTrackSpline()
+{
+	if (CachedTrackSpline.IsValid())
+	{
+		return CachedTrackSpline.Get();
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AApexTrackSpline> It(World); It; ++It)
+		{
+			CachedTrackSpline = *It;
+			return *It;
+		}
+	}
+
+	return nullptr;
+}
+
 void AApexFormulaVehicle::UpdateStabilityAndRecovery(float DeltaSeconds)
 {
 	USkeletalMeshComponent* VehicleMesh = GetMesh();
@@ -266,35 +306,71 @@ void AApexFormulaVehicle::UpdateStabilityAndRecovery(float DeltaSeconds)
 		return;
 	}
 
-	// Anti-flip upright watchdog: if tilted excessively for > 0.35s, level cleanly while keeping forward speed
-	if (GetActorUpVector().Z < 0.78f)
+	const float Dt = FMath::Max(0.0f, DeltaSeconds);
+
+	// Guarantee race handbrake stays cleared once Lights Out
+	if (!Move->IsRaceStartLocked() && Move->GetCurrentGear() == 0 && Move->GetSpeedKMH() < 20.0f)
 	{
-		FlippedTimerSeconds += FMath::Max(0.0f, DeltaSeconds);
-		if (FlippedTimerSeconds >= 0.35f)
+		Move->SetHandbrakeInput(false);
+		Move->SetTargetGear(1, true);
+	}
+
+	// Respect post-recovery cooldown so consecutive contacts can never trigger a flip/teleport loop
+	if (RecoveryCooldownSeconds > 0.0f)
+	{
+		RecoveryCooldownSeconds = FMath::Max(0.0f, RecoveryCooldownSeconds - Dt);
+		FlippedTimerSeconds = 0.0f;
+		OffTrackStuckTimerSeconds = 0.0f;
+		return;
+	}
+
+	// 1. Track-boundary containment watchdog: recover cleanly onto centerline if pushed past barriers or below track
+	if (AApexTrackSpline* Track = ResolveTrackSpline())
+	{
+		const FVector ActorLoc = GetActorLocation();
+		FVector ClosestLoc;
+		float SignedLatOffset = 0.0f;
+		Track->GetClosestTrackPointInfo(ActorLoc, ClosestLoc, SignedLatOffset);
+
+		const float BarrierHalfWidth = Track->GetBarrierHalfWidthCm();
+		const float AbsLat = FMath::Abs(SignedLatOffset);
+		const bool bFarOutsideBarrier = AbsLat > (BarrierHalfWidth + 55.0f);
+		const bool bBeyondBarrierEdge = AbsLat > (BarrierHalfWidth + 10.0f);
+		const bool bFellBelowTrack = (ActorLoc.Z - ClosestLoc.Z) < -180.0f;
+
+		if (bFarOutsideBarrier || bFellBelowTrack)
 		{
-			const FVector CurVel = VehicleMesh->GetPhysicsLinearVelocity();
-			const FRotator UprightRot(0.0f, GetActorRotation().Yaw, 0.0f);
-			SetActorLocationAndRotation(GetActorLocation() + FVector(0.0f, 0.0f, 38.0f), UprightRot, false, nullptr, ETeleportType::TeleportPhysics);
-			VehicleMesh->SetPhysicsLinearVelocity(FVector(CurVel.X * 0.65f, CurVel.Y * 0.65f, 0.0f));
-			VehicleMesh->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
-			VehicleMesh->WakeRigidBody();
-			Move->SetHandbrakeInput(false);
-			if (Move->GetCurrentGear() <= 0)
+			ResetVehicleUpright();
+			return;
+		}
+		if (bBeyondBarrierEdge)
+		{
+			OffTrackStuckTimerSeconds += Dt;
+			if (OffTrackStuckTimerSeconds >= 0.15f)
 			{
-				Move->SetTargetGear(1, true);
+				ResetVehicleUpright();
+				return;
 			}
-			FlippedTimerSeconds = 0.0f;
+		}
+		else
+		{
+			OffTrackStuckTimerSeconds = 0.0f;
+		}
+	}
+
+	// 2. Anti-flip upright watchdog: snap cleanly onto nearest centerline (or upright in place if no track) with cooldown
+	if (GetActorUpVector().Z < 0.74f)
+	{
+		FlippedTimerSeconds += Dt;
+		if (FlippedTimerSeconds >= 0.30f)
+		{
+			ResetVehicleUpright();
+			return;
 		}
 	}
 	else
 	{
 		FlippedTimerSeconds = 0.0f;
-	}
-
-	// Guarantee race handbrake stays cleared once Lights Out
-	if (!Move->IsRaceStartLocked() && Move->GetCurrentGear() == 0 && Move->GetSpeedKMH() < 20.0f)
-	{
-		Move->SetTargetGear(1, true);
 	}
 }
 
@@ -640,30 +716,32 @@ void AApexFormulaVehicle::UpdateActiveCamera()
 
 void AApexFormulaVehicle::ResetVehicleUpright()
 {
+	FlippedTimerSeconds = 0.0f;
+	OffTrackStuckTimerSeconds = 0.0f;
+	RecoveryCooldownSeconds = 0.75f;
+
 	if (UApexVehicleMovementComponent* ApexMovement = GetApexMovement())
 	{
 		ApexMovement->StopMovementImmediately();
+		ApexMovement->SetHandbrakeInput(false);
+		ApexMovement->SetBrakeInput(0.0f);
 		ApexMovement->SetDRSEnabled(false);
 		ApexMovement->SetTargetGear(1, true);
 	}
 
-	FVector ResetLoc = GetActorLocation() + FVector(0.0f, 0.0f, 60.0f);
+	FVector ResetLoc = GetActorLocation() + FVector(0.0f, 0.0f, 38.0f);
 	FRotator ResetRot(0.0f, GetActorRotation().Yaw, 0.0f);
 
-	if (const UWorld* World = GetWorld())
+	if (AApexTrackSpline* Track = ResolveTrackSpline())
 	{
-		for (TActorIterator<AApexTrackSpline> It(const_cast<UWorld*>(World)); It; ++It)
+		if (const USplineComponent* Spline = Track->GetTrackSpline())
 		{
-			if (const USplineComponent* Spline = It->GetTrackSpline())
-			{
-				const float InputKey = Spline->FindInputKeyClosestToWorldLocation(GetActorLocation());
-				const FVector CenterLoc = Spline->GetLocationAtSplineInputKey(InputKey, ESplineCoordinateSpace::World);
-				const FVector ForwardDir = Spline->GetDirectionAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
-				const FVector UpDir = Spline->GetUpVectorAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
-				ResetLoc = CenterLoc + UpDir * 28.0f;
-				ResetRot = FRotationMatrix::MakeFromXZ(ForwardDir, UpDir).Rotator();
-				break;
-			}
+			const float InputKey = Spline->FindInputKeyClosestToWorldLocation(GetActorLocation());
+			const FVector CenterLoc = Spline->GetLocationAtSplineInputKey(InputKey, ESplineCoordinateSpace::World);
+			const FVector ForwardDir = Spline->GetDirectionAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
+			const FVector UpDir = Spline->GetUpVectorAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
+			ResetLoc = CenterLoc + UpDir * 32.0f;
+			ResetRot = FRotationMatrix::MakeFromXZ(ForwardDir, UpDir).Rotator();
 		}
 	}
 
@@ -673,6 +751,7 @@ void AApexFormulaVehicle::ResetVehicleUpright()
 	{
 		VehicleMesh->SetPhysicsLinearVelocity(FVector::ZeroVector);
 		VehicleMesh->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+		VehicleMesh->WakeRigidBody();
 	}
 }
 

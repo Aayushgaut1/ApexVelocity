@@ -18,6 +18,7 @@
 #include "Vehicle/ApexFormulaWheel.h"
 #include "Vehicle/ApexVehicleMovementComponent.h"
 #include "Graphics/ApexVehicleVisualsComponent.h"
+#include "Track/ApexTrackSpline.h"
 
 namespace
 {
@@ -247,21 +248,32 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 
 		// Test left steering response (-0.5 left steer for 0.5s)
 		const float YawBeforeLeft = Vehicle->GetActorRotation().Yaw;
-		const float SpinBeforeLeft = Vehicle->GetVehicleVisualsComponent() ? Vehicle->GetVehicleVisualsComponent()->GetWheelSpinAngleDeg(0) : 0.0f;
+		UApexVehicleVisualsComponent* LeftVisuals = Vehicle->GetVehicleVisualsComponent();
+		float PrevWheelSpinDeg = LeftVisuals ? LeftVisuals->GetWheelSpinAngleDeg(0) : 0.0f;
+		bool bFrontLeftWheelSpun = false;
 		for (int32 Step = 0; Step < 30; ++Step)
 		{
 			Movement->SetThrottleInput(0.5f);
 			Movement->SetSteeringInput(-0.5f);
 			WorldWrapper.TickTestWorld(FixedDt);
+			if (LeftVisuals)
+			{
+				const float CurSpinDeg = LeftVisuals->GetWheelSpinAngleDeg(0);
+				if (FMath::Abs(CurSpinDeg - PrevWheelSpinDeg) > 1.0f)
+				{
+					bFrontLeftWheelSpun = true;
+				}
+				PrevWheelSpinDeg = CurSpinDeg;
+			}
 		}
 		const float YawAfterLeft = Vehicle->GetActorRotation().Yaw;
 		TestTrue(TEXT("Vehicle turned left under negative steering input"), YawAfterLeft < YawBeforeLeft - 1.0f);
-		if (const UApexVehicleVisualsComponent* Visuals = Vehicle->GetVehicleVisualsComponent())
+		if (LeftVisuals)
 		{
-			TestTrue(TEXT("Front left tyre rotated from rolling spin"), FMath::Abs(Visuals->GetWheelSpinAngleDeg(0) - SpinBeforeLeft) > 15.0f);
-			TestTrue(TEXT("Front tyres turned left with steering input"), Visuals->GetWheelSteerAngleDeg(0) < -2.0f && Visuals->GetWheelSteerAngleDeg(1) < -2.0f);
-			TestTrue(TEXT("Rear tyres did not steer"), FMath::IsNearlyZero(Visuals->GetWheelSteerAngleDeg(2), 0.1f));
-			TestTrue(TEXT("Cockpit steering wheel turned left"), Visuals->GetSteeringWheelRollDeg() < -10.0f);
+			TestTrue(TEXT("Front left tyre rotated from rolling spin"), bFrontLeftWheelSpun);
+			TestTrue(TEXT("Front tyres turned left with steering input"), LeftVisuals->GetWheelSteerAngleDeg(0) < -2.0f && LeftVisuals->GetWheelSteerAngleDeg(1) < -2.0f);
+			TestTrue(TEXT("Rear tyres did not steer"), FMath::IsNearlyZero(LeftVisuals->GetWheelSteerAngleDeg(2), 0.1f));
+			TestTrue(TEXT("Cockpit steering wheel turned left"), LeftVisuals->GetSteeringWheelRollDeg() < -10.0f);
 		}
 
 		// Test right steering response (+0.5 right steer for 0.75s)
@@ -338,6 +350,34 @@ bool FApexVehiclePhysicsSimTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(TEXT("Auto-righting watchdog leveled car upright after flip"), Vehicle->GetActorUpVector().Z > 0.85f);
 		TestTrue(TEXT("Transmission recovered out of Neutral after hit/flip"), Movement->GetCurrentGear() >= 1);
+
+		// Verify lateral barrier wall-glance strips inward speed and keeps forward slide momentum
+		Vehicle->GetMesh()->SetPhysicsLinearVelocity(FVector(5000.0f, -2000.0f, 0.0f));
+		FHitResult WallHit;
+		Vehicle->NotifyHit(Vehicle->GetMesh(), FloorActor, FloorActor->GetStaticMeshComponent(), true,
+			Vehicle->GetActorLocation(), FVector(0.0f, 1.0f, 0.0f), FVector::ZeroVector, WallHit);
+		const FVector PostHitVel = Vehicle->GetMesh()->GetPhysicsLinearVelocity();
+		TestTrue(TEXT("Wall glance stripped inward velocity and pushed outward"), PostHitVel.Y > 50.0f);
+		TestTrue(TEXT("Wall glance preserved forward tangent momentum"), PostHitVel.X > 3500.0f);
+
+		// Verify off-track / barrier-breach auto-recovery snaps car back to nearest track centerline
+		AApexTrackSpline* Track = TestWorld->SpawnActor<AApexTrackSpline>(FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		TestNotNull(TEXT("Spawned AApexTrackSpline for containment test"), Track);
+		if (Track)
+		{
+			const float BreachY = Track->GetBarrierHalfWidthCm() + 180.0f;
+			Vehicle->SetActorLocationAndRotation(FVector(12000.0f, BreachY, 20.0f), FRotator(0.0f, 45.0f, 0.0f), false, nullptr, ETeleportType::TeleportPhysics);
+			// Advance past 0.75s flip recovery cooldown, then verify immediate containment snap
+			for (int32 Step = 0; Step < 55; ++Step)
+			{
+				WorldWrapper.TickTestWorld(FixedDt);
+			}
+			const float RecoveredLat = FMath::Abs(Track->GetSignedLateralOffset(Vehicle->GetActorLocation()));
+			AddInfo(FString::Printf(TEXT("Track-loss recovery: BreachY=%.1f cm -> RecoveredLat=%.1f cm (BarrierHalf=%.1f cm)"),
+				BreachY, RecoveredLat, Track->GetBarrierHalfWidthCm()));
+			TestTrue(TEXT("Escaped car recovered cleanly back onto track centerline"), RecoveredLat < Track->GetTrackWidthCm() * 0.5f);
+			TestTrue(TEXT("Recovered car is upright"), Vehicle->GetActorUpVector().Z > 0.90f);
+		}
 	}
 
 	WorldWrapper.EndPlayInTestWorld();

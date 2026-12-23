@@ -371,6 +371,45 @@ void AApexTrackSpline::BuildTrackGeometry()
 			BarrierBuf.UVs.Add(FVector2D(0.0f, -PrevV));
 			UKismetProceduralMeshLibrary::ConvertQuadToTriangles(BarrierBuf.Triangles, BaseIdx + 0, BaseIdx + 3, BaseIdx + 2, BaseIdx + 1);
 		}
+
+		// Solid outer concrete wall + top cap (80 cm thick) in RunoffBuf so cars cannot tunnel or vault through,
+		// and sponsor billboard textures stay cleanly on the inward track-facing surface only.
+		{
+			const float BarrierOuterDist = BarrierDist + BarrierThicknessCm;
+			const FColor ConcreteColor(66, 74, 86);
+
+			// Left top cap (+Up)
+			RunoffBuf.AddQuadStrip(
+				P.Location - P.Right * BarrierOuterDist + P.Up * BarrierHeightCm,
+				P.Location - P.Right * BarrierDist + P.Up * BarrierHeightCm,
+				C.Location - C.Right * BarrierOuterDist + C.Up * BarrierHeightCm,
+				C.Location - C.Right * BarrierDist + C.Up * BarrierHeightCm,
+				AvgNormal, AvgForward, PrevV, CurV, ConcreteColor, ConcreteColor);
+
+			// Left outer back wall (-Right)
+			RunoffBuf.AddQuadStrip(
+				P.Location - P.Right * BarrierOuterDist,
+				P.Location - P.Right * BarrierOuterDist + P.Up * BarrierHeightCm,
+				C.Location - C.Right * BarrierOuterDist,
+				C.Location - C.Right * BarrierOuterDist + C.Up * BarrierHeightCm,
+				-AvgLeftWallNormal, AvgForward, PrevV, CurV, ConcreteColor, ConcreteColor);
+
+			// Right top cap (+Up)
+			RunoffBuf.AddQuadStrip(
+				P.Location + P.Right * BarrierDist + P.Up * BarrierHeightCm,
+				P.Location + P.Right * BarrierOuterDist + P.Up * BarrierHeightCm,
+				C.Location + C.Right * BarrierDist + C.Up * BarrierHeightCm,
+				C.Location + C.Right * BarrierOuterDist + C.Up * BarrierHeightCm,
+				AvgNormal, AvgForward, PrevV, CurV, ConcreteColor, ConcreteColor);
+
+			// Right outer back wall (+Right)
+			RunoffBuf.AddQuadStrip(
+				P.Location + P.Right * BarrierOuterDist + P.Up * BarrierHeightCm,
+				P.Location + P.Right * BarrierOuterDist,
+				C.Location + C.Right * BarrierOuterDist + C.Up * BarrierHeightCm,
+				C.Location + C.Right * BarrierOuterDist,
+				AvgLeftWallNormal, AvgForward, PrevV, CurV, ConcreteColor, ConcreteColor);
+		}
 	}
 
 	TrackMesh->ClearAllMeshSections();
@@ -435,20 +474,30 @@ float AApexTrackSpline::GetDistanceAlongTrack(const FVector& WorldLocation) cons
 	return TrackSpline->GetDistanceAlongSplineAtSplineInputKey(InputKey);
 }
 
-float AApexTrackSpline::GetSignedLateralOffset(const FVector& WorldLocation) const
+void AApexTrackSpline::GetClosestTrackPointInfo(const FVector& WorldLocation, FVector& OutClosestLocation, float& OutSignedLateralOffset) const
 {
 	if (!TrackSpline)
 	{
-		return 0.0f;
+		OutClosestLocation = WorldLocation;
+		OutSignedLateralOffset = 0.0f;
+		return;
 	}
 
 	const float InputKey = TrackSpline->FindInputKeyClosestToWorldLocation(WorldLocation);
-	const FVector ClosestLoc = TrackSpline->GetLocationAtSplineInputKey(InputKey, ESplineCoordinateSpace::World);
+	OutClosestLocation = TrackSpline->GetLocationAtSplineInputKey(InputKey, ESplineCoordinateSpace::World);
 	const FVector Forward = TrackSpline->GetDirectionAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
 	const FVector Up = TrackSpline->GetUpVectorAtSplineInputKey(InputKey, ESplineCoordinateSpace::World).GetSafeNormal();
 	const FVector Right = FVector::CrossProduct(Up, Forward).GetSafeNormal();
 
-	return FVector::DotProduct(WorldLocation - ClosestLoc, Right);
+	OutSignedLateralOffset = FVector::DotProduct(WorldLocation - OutClosestLocation, Right);
+}
+
+float AApexTrackSpline::GetSignedLateralOffset(const FVector& WorldLocation) const
+{
+	FVector ClosestLoc;
+	float LateralOffset = 0.0f;
+	GetClosestTrackPointInfo(WorldLocation, ClosestLoc, LateralOffset);
+	return LateralOffset;
 }
 
 bool AApexTrackSpline::IsWithinTrackLimits(const FVector& WorldLocation, float ExtraToleranceCm) const

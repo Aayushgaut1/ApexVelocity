@@ -5,6 +5,7 @@
 #include "InputActionValue.h"
 #include "ApexFormulaVehicle.generated.h"
 
+class AApexTrackSpline;
 class UApexLapTimingComponent;
 class UApexSkidMarkComponent;
 class UApexTireAndPitComponent;
@@ -221,6 +222,7 @@ private:
 	void UpdateChaseCameraFOV(float DeltaSeconds);
 	void UpdateStabilityAndRecovery(float DeltaSeconds);
 	void PollFallbackKeyboardInputs();
+	AApexTrackSpline* ResolveTrackSpline();
 
 	void HandleThrottle(const FInputActionValue& Value);
 	void HandleBrake(const FInputActionValue& Value);
@@ -263,6 +265,9 @@ private:
 
 	bool bIsLookingBack = false;
 	float FlippedTimerSeconds = 0.0f;
+	float OffTrackStuckTimerSeconds = 0.0f;
+	float RecoveryCooldownSeconds = 0.0f;
+	TWeakObjectPtr<AApexTrackSpline> CachedTrackSpline;
 	float LastEnhancedInputTime = -10.0f;
 	bool bPrevFallbackDRS = false;
 	bool bPrevFallbackCam = false;

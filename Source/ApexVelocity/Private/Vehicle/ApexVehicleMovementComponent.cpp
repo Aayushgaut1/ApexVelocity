@@ -32,13 +32,13 @@ UApexVehicleMovementComponent::UApexVehicleMovementComponent(const FObjectInitia
 
 void UApexVehicleMovementComponent::ConfigureFormulaChassisAndAero()
 {
-	// Modern Formula car minimum weight & low central mass distribution (CG ~28 cm above ground)
+	// Modern Formula car minimum weight & extra-low compact mass distribution (CG ~22 cm above ground)
 	Mass = 798.0f;
 	bEnableCenterOfMassOverride = true;
-	CenterOfMassOverride = FVector(-10.0f, 0.0f, 28.0f);
+	CenterOfMassOverride = FVector(-10.0f, 0.0f, 22.0f);
 	ChassisWidth = 200.0f;
 	ChassisHeight = 95.0f;
-	InertiaTensorScale = FVector(0.85f, 0.90f, 0.90f);
+	InertiaTensorScale = FVector(0.80f, 0.86f, 0.84f);
 
 	DragCoefficient = BaseDragCoefficient;
 	DownforceCoefficient = BaseDownforceCoefficient;
@@ -91,32 +91,32 @@ void UApexVehicleMovementComponent::ConfigureFormulaPowertrain()
 void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
 {
 	SteeringSetup.SteeringType = ESteeringType::Ackermann;
-	SteeringSetup.AngleRatio = 0.90f;
+	SteeringSetup.AngleRatio = 0.85f;
 
 	if (FRichCurve* SteerCurve = SteeringSetup.SteeringCurve.GetRichCurve())
 	{
 		// Note: ChaosVehicles evaluates SteeringCurve vs speed in MPH
-		// Handy, responsive F1 cornering: effortless hairpin & chicane turn-in, smooth 330+ km/h arcs
+		// Compact, twitch-free F1 handling: razor-sharp turn-in with instant dead-straight release
 		SteerCurve->Reset();
 		SteerCurve->AddKey(0.0f, 1.00f);
-		SteerCurve->AddKey(35.0f, 0.80f);
-		SteerCurve->AddKey(75.0f, 0.52f);
-		SteerCurve->AddKey(120.0f, 0.34f);
-		SteerCurve->AddKey(170.0f, 0.24f);
-		SteerCurve->AddKey(220.0f, 0.18f);
+		SteerCurve->AddKey(35.0f, 0.78f);
+		SteerCurve->AddKey(75.0f, 0.48f);
+		SteerCurve->AddKey(120.0f, 0.30f);
+		SteerCurve->AddKey(170.0f, 0.21f);
+		SteerCurve->AddKey(220.0f, 0.15f);
 	}
 
-	// Quick, handy turn-in + crisp self-centering for keyboard & controller racing
-	ThrottleInputRate.RiseRate = 10.0f;
-	ThrottleInputRate.FallRate = 14.0f;
+	// Crisp, compact turn-in + instant self-centering for keyboard & controller racing
+	ThrottleInputRate.RiseRate = 11.0f;
+	ThrottleInputRate.FallRate = 16.0f;
 	ThrottleInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	BrakeInputRate.RiseRate = 11.5f;
-	BrakeInputRate.FallRate = 16.0f;
+	BrakeInputRate.RiseRate = 12.5f;
+	BrakeInputRate.FallRate = 18.0f;
 	BrakeInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	SteeringInputRate.RiseRate = 6.2f;
-	SteeringInputRate.FallRate = 13.0f;
+	SteeringInputRate.RiseRate = 7.5f;
+	SteeringInputRate.FallRate = 16.0f;
 	SteeringInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 }
 
@@ -232,11 +232,11 @@ void UApexVehicleMovementComponent::PreTickGT(float DeltaTime)
 					// Only damp residual yaw gently when hands-off straight cruising (never while feathering a turn!)
 					if (FMath::Abs(RawSteeringInput) < 0.02f && RawBrakeInput < 0.08f)
 					{
-						const float DampFactor = FMath::Lerp(0.97f, 0.91f, SpeedAlpha);
+						const float DampFactor = FMath::Lerp(0.96f, 0.89f, SpeedAlpha);
 						AngVelDeg.Z *= DampFactor;
 					}
-					// Generous anti-spin clamp: plenty of sharp turn authority while blocking tank-slappers
-					const float MaxYawDeg = FMath::Lerp(118.0f, 64.0f, SpeedAlpha);
+					// Compact anti-spin clamp: crisp corner rotation while blocking wobble or tank-slappers
+					const float MaxYawDeg = FMath::Lerp(108.0f, 58.0f, SpeedAlpha);
 					AngVelDeg.Z = FMath::Clamp(AngVelDeg.Z, -MaxYawDeg, MaxYawDeg);
 					Prim->SetPhysicsAngularVelocityInDegrees(AngVelDeg);
 				}
@@ -328,7 +328,7 @@ void UApexVehicleMovementComponent::ReapplyCombinedWheelGrip()
 	{
 		if (UChaosVehicleWheel* Wheel = Wheels[Index])
 		{
-			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 7.4f : 8.0f;
+			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 7.8f : 8.4f;
 			Wheel->FrictionForceMultiplier = BaseFriction * Combined;
 		}
 	}

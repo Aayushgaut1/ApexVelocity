@@ -55,6 +55,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Apex|Track")
 	bool IsWithinTrackLimits(const FVector& WorldLocation, float ExtraToleranceCm = 0.0f) const;
 
+	/** Returns the lateral half-width from centerline to the inner barrier wall (cm). */
+	UFUNCTION(BlueprintPure, Category = "Apex|Track")
+	float GetBarrierHalfWidthCm() const { return (TrackWidthCm * 0.5f) + CurbWidthCm + RunoffWidthCm; }
+
+	/** Queries closest spline location and signed lateral offset in a single spline pass. */
+	void GetClosestTrackPointInfo(const FVector& WorldLocation, FVector& OutClosestLocation, float& OutSignedLateralOffset) const;
+
 	UFUNCTION(BlueprintPure, Category = "Apex|Track")
 	USplineComponent* GetTrackSpline() const { return TrackSpline; }
 
@@ -84,7 +91,11 @@ protected:
 
 	/** Height of left/right perimeter safety barriers (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Track|Dimensions", meta = (ClampMin = "60.0"))
-	float BarrierHeightCm = 160.0f;
+	float BarrierHeightCm = 220.0f;
+
+	/** Thickness of solid left/right perimeter safety barrier walls (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Track|Dimensions", meta = (ClampMin = "20.0"))
+	float BarrierThicknessCm = 80.0f;
 
 	/** Distance between procedural cross-section samples along the spline (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Track|Dimensions", meta = (ClampMin = "100.0"))
