@@ -324,7 +324,7 @@ void AApexFormulaVehicle::PollFallbackKeyboardInputs()
 	const bool bCam = PC->IsInputKeyDown(EKeys::C);
 
 	// Always recover forward gear immediately if player presses throttle while stuck in Neutral or slow Reverse
-	if (bW && (Move->GetCurrentGear() == 0 || (Move->GetCurrentGear() < 0 && Move->GetSpeedKMH() < 12.0f)))
+	if (bW && (Move->GetCurrentGear() == 0 || (Move->GetCurrentGear() < 0 && Move->GetSpeedKMH() < 25.0f)))
 	{
 		Move->SetHandbrakeInput(false);
 		Move->SetTargetGear(1, true);

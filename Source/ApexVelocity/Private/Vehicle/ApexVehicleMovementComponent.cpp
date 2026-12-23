@@ -91,32 +91,32 @@ void UApexVehicleMovementComponent::ConfigureFormulaPowertrain()
 void UApexVehicleMovementComponent::ConfigureFormulaSteeringAndInputs()
 {
 	SteeringSetup.SteeringType = ESteeringType::Ackermann;
-	SteeringSetup.AngleRatio = 0.72f;
+	SteeringSetup.AngleRatio = 0.90f;
 
 	if (FRichCurve* SteerCurve = SteeringSetup.SteeringCurve.GetRichCurve())
 	{
 		// Note: ChaosVehicles evaluates SteeringCurve vs speed in MPH
-		// Authentic F1 high-speed precision: crisp hairpins, glued rock-solid 200-350 km/h arcs
+		// Handy, responsive F1 cornering: effortless hairpin & chicane turn-in, smooth 330+ km/h arcs
 		SteerCurve->Reset();
 		SteerCurve->AddKey(0.0f, 1.00f);
-		SteerCurve->AddKey(30.0f, 0.68f);
-		SteerCurve->AddKey(65.0f, 0.36f);
-		SteerCurve->AddKey(105.0f, 0.21f);
-		SteerCurve->AddKey(155.0f, 0.13f);
-		SteerCurve->AddKey(220.0f, 0.085f);
+		SteerCurve->AddKey(35.0f, 0.80f);
+		SteerCurve->AddKey(75.0f, 0.52f);
+		SteerCurve->AddKey(120.0f, 0.34f);
+		SteerCurve->AddKey(170.0f, 0.24f);
+		SteerCurve->AddKey(220.0f, 0.18f);
 	}
 
-	// Smooth turn-in + snappy straight-line self-centering for effortless keyboard & gamepad control
-	ThrottleInputRate.RiseRate = 9.0f;
+	// Quick, handy turn-in + crisp self-centering for keyboard & controller racing
+	ThrottleInputRate.RiseRate = 10.0f;
 	ThrottleInputRate.FallRate = 14.0f;
 	ThrottleInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	BrakeInputRate.RiseRate = 10.5f;
-	BrakeInputRate.FallRate = 15.0f;
+	BrakeInputRate.RiseRate = 11.5f;
+	BrakeInputRate.FallRate = 16.0f;
 	BrakeInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 
-	SteeringInputRate.RiseRate = 3.6f;
-	SteeringInputRate.FallRate = 12.5f;
+	SteeringInputRate.RiseRate = 6.2f;
+	SteeringInputRate.FallRate = 13.0f;
 	SteeringInputRate.InputCurveFunction = EInputFunctionType::LinearFunction;
 }
 
@@ -176,6 +176,13 @@ void UApexVehicleMovementComponent::PreTickGT(float DeltaTime)
 
 		if (SignedSpeedKMH >= 0.0f)
 		{
+			// Auto-recover forward gear immediately if throttle is applied while stuck in Neutral or slow Reverse
+			if (RawThrottleInput > 0.15f && GetCurrentGear() <= 0 && SignedSpeedKMH < 25.0f)
+			{
+				SetHandbrakeInput(false);
+				SetTargetGear(1, true);
+			}
+
 			const float SpeedCapKMH = bPitLimiter ? 80.0f : (bDRSEnabled ? MaxSpeedDRSOpenKMH : MaxSpeedDRSClosedKMH);
 			if (SignedSpeedKMH > SpeedCapKMH - 8.0f && RawThrottleInput > 0.0f)
 			{
@@ -210,26 +217,26 @@ void UApexVehicleMovementComponent::PreTickGT(float DeltaTime)
 		}
 	}
 
-	// Active high-speed electronic stability control (ESC / yaw damping) so 200-350 km/h stays planted & controllable
+	// Gentle high-speed yaw-stability assist: NEVER kills corner rotation while steering/braking!
 	if (!bRaceStartLocked)
 	{
 		const float SpeedKMH = GetSpeedKMH();
-		if (SpeedKMH > 85.0f)
+		if (SpeedKMH > 95.0f)
 		{
 			if (UPrimitiveComponent* Prim = Cast<UPrimitiveComponent>(UpdatedComponent))
 			{
 				if (Prim->IsSimulatingPhysics())
 				{
 					FVector AngVelDeg = Prim->GetPhysicsAngularVelocityInDegrees();
-					const float SpeedAlpha = FMath::Clamp((SpeedKMH - 85.0f) / 240.0f, 0.0f, 1.0f);
-					// Smooth self-straightening when steering is released or barely tapped
-					if (FMath::Abs(RawSteeringInput) < 0.08f)
+					const float SpeedAlpha = FMath::Clamp((SpeedKMH - 95.0f) / 235.0f, 0.0f, 1.0f);
+					// Only damp residual yaw gently when hands-off straight cruising (never while feathering a turn!)
+					if (FMath::Abs(RawSteeringInput) < 0.02f && RawBrakeInput < 0.08f)
 					{
-						const float DampFactor = FMath::Lerp(0.92f, 0.78f, SpeedAlpha);
+						const float DampFactor = FMath::Lerp(0.97f, 0.91f, SpeedAlpha);
 						AngVelDeg.Z *= DampFactor;
 					}
-					// Clamp runaway tank-slapper yaw at extreme speeds
-					const float MaxYawDeg = FMath::Lerp(88.0f, 38.0f, SpeedAlpha);
+					// Generous anti-spin clamp: plenty of sharp turn authority while blocking tank-slappers
+					const float MaxYawDeg = FMath::Lerp(118.0f, 64.0f, SpeedAlpha);
 					AngVelDeg.Z = FMath::Clamp(AngVelDeg.Z, -MaxYawDeg, MaxYawDeg);
 					Prim->SetPhysicsAngularVelocityInDegrees(AngVelDeg);
 				}
@@ -321,7 +328,7 @@ void UApexVehicleMovementComponent::ReapplyCombinedWheelGrip()
 	{
 		if (UChaosVehicleWheel* Wheel = Wheels[Index])
 		{
-			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 6.6f : 8.4f;
+			const float BaseFriction = (Wheel->AxleType == EAxleType::Front) ? 7.4f : 8.0f;
 			Wheel->FrictionForceMultiplier = BaseFriction * Combined;
 		}
 	}
